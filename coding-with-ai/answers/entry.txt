@@ -1,0 +1,23 @@
+package importer
+
+func entry(line string) (key, value string) {
+	if line == "" {
+		return "", ""
+	}
+	colonIdx := -1
+	for i := 0; i < len(line); i++ {
+		if line[i] == ':' {
+			colonIdx = i
+			break
+		}
+	}
+	if colonIdx == -1 {
+		return "", ""
+	}
+	key = line[:colonIdx]
+	value = line[colonIdx+1:]
+	if len(value) > 0 && value[0] == '"' && value[len(value)-1] == '"' {
+		value = value[1 : len(value)-1]
+	}
+	return key, value
+}

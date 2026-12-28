@@ -1,0 +1,36 @@
+Goal: Write one Go function for my program Aimee, which stores notes.
+
+func Markdown(text string) (Note, error)
+
+It reads a Markdown file that may begin with front matter.
+
+Material: the type is already there, in the same package:
+
+type Note struct {
+	Date  string // like 2026-05-14, or "" if there is none
+	Title string
+	Text  string
+}
+
+A typical file:
+
+---
+title: "Raised beds: the plan"
+date: 2026-03-15
+tags: garden
+---
+# Raised beds
+
+Two along the fence.
+
+Rules:
+1. Front matter exists only if the first line is exactly ---. It ends at the next line that is exactly ---.
+2. Of the front matter, use title and date. Ignore all other lines.
+3. A value is everything after the first colon, without spaces around it and without one pair of double quotes around it.
+4. If there is no title, the title is the first line of the body that is not empty, without the # signs and spaces before it.
+5. Text is the body, without empty lines at its start and end. A line --- in the body stays in it.
+6. \r\n at the end of a line counts like \n.
+7. Return an error if the second --- is missing, or if the date is not a real day in the form 2026-03-15.
+
+Done when: the function follows all seven rules and uses only the standard library of Go.
+Do not add other exported names. Answer with the complete file, package importer, without explanation.

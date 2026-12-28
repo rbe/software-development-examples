@@ -1,0 +1,37 @@
+package importer
+
+import (
+	"strings"
+)
+
+func unescape(value string) string {
+	var result strings.Builder
+	for i := 0; i < len(value); i++ {
+		if value[i] == '\\' {
+			if i+1 < len(value) {
+				next := value[i+1]
+				switch next {
+				case ',':
+					result.WriteRune(',')
+				case ';':
+					result.WriteRune(';')
+				case 'n':
+					result.WriteRune('\n')
+				case 'N':
+					result.WriteRune('\n')
+				case '\\':
+					result.WriteRune('\\')
+				default:
+					result.WriteRune('\\')
+					result.WriteRune(next)
+				}
+				i++
+			} else {
+				result.WriteRune('\\')
+			}
+		} else {
+			result.WriteRune(value[i])
+		}
+	}
+	return result.String()
+}

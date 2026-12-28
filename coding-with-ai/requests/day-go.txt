@@ -1,0 +1,8 @@
+Write one Go function:
+
+func dayOf(value string) (string, error)
+
+It takes the start of a calendar event and returns the day.
+day_of("20260514"), day_of("20260514T190000") and day_of("20260514T190000Z") all give "2026-05-14".
+For every other form, and for a day that does not exist, such as 20260230, it returns an error.
+Use only the standard library. Answer with the function and what it needs to import, without explanation.

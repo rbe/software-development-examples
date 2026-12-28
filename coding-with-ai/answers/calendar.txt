@@ -1,0 +1,134 @@
+package main
+
+import (
+	"bufio"
+	"encoding/csv"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+)
+
+// Event represents a parsed calendar event
+type Event struct {
+	Summary    string
+	Location   string
+	UID        string
+	DTSTART    time.Time
+	DTEND      time.Time
+	DTSTAMP    time.Time
+	Description string
+}
+
+// ImportICS reads an .ics file and returns a slice of Event structs
+func ImportICS(filename string) ([]Event, error) {
+	file, err := os.Open(filename)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open file: %w", err)
+	}
+	defer file.Close()
+
+	var events []Event
+	scanner := bufio.NewScanner(file)
+	csvReader := csv.NewReader(scanner)
+
+	// Set up CSV reader to handle quoted fields correctly
+	csvReader.FieldsPerRecord = -1 // Allow variable number of fields
+	csvReader.LazyQuotes = true    // Treat quotes as literal characters if needed
+
+	for {
+		line, err := csvReader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse line: %w", err)
+		}
+
+		// Skip empty lines or lines that don't look like VEVENT
+		if len(line) < 2 {
+			continue
+		}
+
+		// The first field is usually the component name (e.g., "VEVENT")
+		// We skip it and parse the rest
+		if line[0] != "VEVENT" {
+			continue
+		}
+
+		event := Event{}
+		// Parse fields starting from index 1
+		for i := 1; i < len(line); i++ {
+			key := line[i]
+			value := line[i+1]
+
+			switch key {
+			case "SUMMARY":
+				event.Summary = value
+			case "LOCATION":
+				event.Location = value
+			case "UID":
+				event.UID = value
+			case "DTSTART":
+				event.DTSTART, err = parseDateTime(value)
+				if err != nil {
+					return nil, fmt.Errorf("invalid DTSTART: %w", err)
+				}
+			case "DTEND":
+				event.DTEND, err = parseDateTime(value)
+				if err != nil {
+					return nil, fmt.Errorf("invalid DTEND: %w", err)
+				}
+			case "DTSTAMP":
+				event.DTSTAMP, err = parseDateTime(value)
+				if err != nil {
+					return nil, fmt.Errorf("invalid DTSTAMP: %w", err)
+				}
+			case "DESCRIPTION":
+				event.Description = value
+			}
+		}
+
+		events = append(events, event)
+	}
+
+	return events, nil
+}
+
+// parseDateTime converts an iCalendar date string to a time.Time
+func parseDateTime(s string) (time.Time, error) {
+	// Remove any trailing semicolon or whitespace
+	s = strings.TrimSpace(s)
+
+	// iCalendar formats: YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSS+HHMM
+	// We'll try parsing the standard format
+	layout := "20060102T150405Z"
+	t, err := time.Parse(layout, s)
+	if err == nil {
+		return t, nil
+	}
+
+	// If it has timezone offset (e.g., +0200), the above might fail depending on strictness
+	// Try parsing with offset manually if needed, but standard time.Parse usually handles Z
+	// For robustness, we can attempt to strip the Z if it's not present and add it,
+	// but for this example, we assume standard RFC 5545 compliance.
+	
+	// Fallback for simple date-only if necessary, but strict parsing is better.
+	return time.Time{}, fmt.Errorf("unable to parse date: %s", s)
+}
+
+func main() {
+	// Example usage
+	filename := "example.ics"
+	events, err := ImportICS(filename)
+	if err != nil {
+		fmt.Printf("Error importing calendar: %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("Successfully imported %d events.\n", len(events))
+	for _, e := range events {
+		fmt.Printf("  - %s\n", e.Summary)
+	}
+}

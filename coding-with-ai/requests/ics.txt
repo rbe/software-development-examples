@@ -1,0 +1,39 @@
+Goal: Write one Go function for my program Aimee, which stores notes.
+
+func ICS(text string) ([]Note, error)
+
+It reads a calendar in the iCalendar format (RFC 5545) and returns one note for each event.
+
+Material: the type is already there, in the same package:
+
+type Note struct {
+	Date  string // like 2026-05-14, or "" if there is none
+	Title string
+	Text  string
+}
+
+A typical file:
+
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20260514T190000
+SUMMARY:Book club
+LOCATION:Vera's kitchen
+DESCRIPTION:Bring the book\, and something
+  to eat.
+END:VEVENT
+END:VCALENDAR
+
+Rules:
+1. Each event stands between BEGIN:VEVENT and END:VEVENT.
+2. A line that begins with a space or a tab continues the line before it. Remove the line break and that one character.
+3. The name of a property ends at the first colon or semicolon. What stands between a semicolon and the colon are parameters. Ignore them.
+4. Title is SUMMARY. Text is LOCATION and DESCRIPTION, each on its own line, without the missing ones.
+5. In these three values, \, means a comma, \; a semicolon, \n or \N a line break, and \\ a backslash.
+6. Date is the day of DTSTART as it is written there, without converting time zones. It must be a real day, otherwise return an error.
+7. Lines end with \r\n or \n.
+8. An event without SUMMARY or without END:VEVENT is an error. With an error, return no notes.
+
+Done when: the function follows all eight rules and uses only the standard library of Go.
+Do not add other exported names. Answer with the complete file, package importer, without explanation.

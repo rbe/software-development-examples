@@ -1,0 +1,76 @@
+package importer
+
+import (
+	"strings"
+	"unicode"
+)
+
+func FileName(note Note) string {
+	var sb strings.Builder
+
+	if note.Date != "" {
+		sb.WriteString(note.Date)
+		sb.WriteString("-")
+	}
+
+	title := note.Title
+	if title == "" {
+		title = "note"
+	}
+
+	title = toSlug(title)
+
+	if len(title) > 60 {
+		title = title[:60]
+	}
+
+	sb.WriteString(title)
+	sb.WriteString(".txt")
+
+	return sb.String()
+}
+
+func toSlug(s string) string {
+	runes := []rune(s)
+	runes = cleanRunes(runes)
+
+	if len(runes) == 0 {
+		return "note"
+	}
+
+	result := make([]rune, 0, len(runes))
+	for _, r := range runes {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			result = append(result, r)
+		} else {
+			if len(result) > 0 && result[len(result)-1] != '-' {
+				result = append(result, '-')
+			}
+		}
+	}
+
+	if len(result) == 0 {
+		return "note"
+	}
+
+	if result[len(result)-1] == '-' {
+		result = result[:len(result)-1]
+	}
+
+	if result[0] == '-' {
+		result = result[1:]
+	}
+
+	return string(result)
+}
+
+func cleanRunes(runes []rune) []rune {
+	runes = append(runes[:0], runes...)
+	for i, r := range runes {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			continue
+		}
+		runes = append(runes[:i], runes[i+1:]...)
+	}
+	return runes
+}

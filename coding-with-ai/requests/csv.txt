@@ -1,0 +1,30 @@
+Goal: Write one Go function for my program Aimee, which stores notes.
+
+func CSV(text string) ([]Note, error)
+
+It reads a table in the CSV format and returns one note for each row.
+
+Material: the type is already there, in the same package:
+
+type Note struct {
+	Date  string // like 2026-05-14, or "" if there is none
+	Title string
+	Text  string
+}
+
+A typical file:
+
+date,title,text
+2026-04-02,Hall paint,"Chalk white, two coats."
+,Ladder,Lent to Vera.
+
+Rules:
+1. The first row names the columns. date, title and text may stand in any order, in capital or small letters. Ignore all other columns.
+2. The column title must exist. Without date or text, these fields stay empty.
+3. A field in double quotes may contain commas, line breaks and doubled quotes.
+4. Remove spaces and line breaks at the start and end of each value.
+5. A row without a title is an error. A date that is not empty must be a real day in the form 2026-03-15, otherwise it is an error.
+6. An error message begins with the number of the line in the file, like "line 3: ...". With an error, return no notes.
+
+Done when: the function follows all six rules and uses only the standard library of Go.
+Do not add other exported names. Answer with the complete file, package importer, without explanation.

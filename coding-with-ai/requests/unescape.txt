@@ -1,0 +1,14 @@
+Goal: Write one small Go function for the package importer.
+
+func unescape(value string) string
+
+In a calendar file, some characters of a text are written with a backslash. unescape turns them back:
+\, is a comma, \; a semicolon, \n and \N a line break, \\ one backslash.
+
+Rules:
+1. Read the value once from left to right. What a backslash has turned into is not read again.
+2. A backslash before any other character, or at the end, stays as it is.
+
+Example: unescape(`milk\, tea\nC:\\new`) gives the text milk, tea, a line break, and then C:\new
+
+Use only the standard library. Answer with the complete file, package importer, without explanation.

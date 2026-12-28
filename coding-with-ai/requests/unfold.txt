@@ -1,0 +1,14 @@
+Goal: Write one small Go function for the package importer.
+
+func unfold(text string) []string
+
+It returns the lines of a calendar file. A line that begins with one space or one tab continues the line before it.
+
+Rules:
+1. Lines end with \r\n or \n. The line ends are not in the result.
+2. Join a continuing line to the line before it, without its first character. Keep all other spaces.
+3. A continuing line without a line before it is a line of its own.
+
+Example: unfold("SUMMARY:Bo\r\n ok club\r\nEND:VEVENT") gives ["SUMMARY:Book club", "END:VEVENT"]
+
+Use only the standard library. Answer with the complete file, package importer, without explanation.

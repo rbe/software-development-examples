@@ -19,6 +19,9 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`styles`](styles) | Programming styles: imperative, object-oriented, functional | `python3 aimee.py --notes ../collection search the terrace`; with the folder `collection` beside the programs: `python3 imperative.py the terrace`, and the same with `procedural.py`, `objects.py`, `functional.py`, `go run search.go` and, after `rustc --edition 2024 search.rs`, `./search`; `python3 messages.py`; `python3 top.py`; `python3 borders.py`; `python3 flat.py`; `python3 flat_functional.py` |
 | [`declarative`](declarative) | Declarative and logic programming: say what you want | Start with `swipl related.pl`, `sqlite3 :memory: ".read related.sql"` and `python3 related.py` |
 | [`first-tests`](first-tests) | Testing: tests that prove something | With the folder `collection` beside the programs: `python3 -m pytest` and `python3 faults.py`; in the folder `toys`: `python3 -m pytest`, `go test fee.go fee_test.go`, or `rustc --edition 2024 --test fee.rs` and then `./fee` |
+| [`versions`](versions) | Git: keeping versions | With the folder `collection` beside the programs: `python3 -m pytest`; for the exercise: `python3 history.py` |
+| [`query-language`](query-language) | Parsers and interpreters: a small language of your own | With the folder `collection` beside the programs: `go build -o bin/ ./cmd/aimee-query`, `go test ./query` and `python3 -m pytest`; then `python3 aimee.py --notes collection search "terrace and not winter"` |
+| [`clean-code`](clean-code) | Clean Code: readable for the next person | With the folder `collection` beside the programs: `python3 -m pytest`, and `python3 compare.py ranking_messy` to compare `ranking.py` with the messy version; in `overview`: `python3 -m pytest`; in `languages`: `go run count.go` |
 
 ## Test them
 

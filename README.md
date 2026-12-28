@@ -9,6 +9,8 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`first-program`](first-program) | Your first program | `python3 aimee.py`, `go run aimee.go`, or `rustc --edition 2024 aimee.rs` and then `./aimee` |
 | [`building-blocks`](building-blocks) | The building blocks: variables, conditions and loops | `python3 aimee.py TEXT...` or `python3 aimee.py`, `python3 saving.py`, `go run saving.go`, or `rustc --edition 2024 saving.rs` and then `./saving` |
 | [`functions-and-lists`](functions-and-lists) | Functions, lists and maps | `python3 aimee.py add TEXT...`, `list`, `find WORD` or `words`; `python3 show.py`, `shorten.py`, `scope.py`, `boxes.py`, `drinks.py`; `go run drinks.go`; `rustc --edition 2024 drinks.rs` and then `./drinks` |
+| [`ai-as-tutor`](ai-as-tutor) | AI as your tutor | `python3 aimee.py` as before; `python3 tasks.py`, which fails on purpose; `python3 shorten.py`; `go run shorten.go`; `rustc --edition 2024 shorten.rs` and then `./shorten` |
+| [`numbers-and-text`](numbers-and-text) | Numbers and text in the machine | `python3 aimee.py add TEXT...`, `list`, `find WORD` or `words`; `python3 look.py WORD...`, `guests.py`; `cc days.c -o days` and then `./days 25`, the same with `grows.c`; `go run days.go 25`; `rustc --edition 2024 days.rs` and then `./days 25`, the same with `days_checked.rs` |
 
 ## Test them
 

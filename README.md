@@ -1,23 +1,17 @@
 # Art of Coding: the programs
 
-All programs from the book "Art of Coding", in Python, Go and Rust. Each chapter has a folder with its name. The files are the same as in the book, so you can compare them when your own version refuses to work.
+All programs from the book "Art of Coding". Each chapter has a folder with its name. It holds what you have at the end of the chapter, so you can compare when your own version refuses to work. The text of the book shows the programs in pieces and explains them.
 
-| Folder | Chapter | What the programs do |
+Most programs belong to Aimee, the memory for your notes that grows through the whole book. `collection/` holds the invented notes that the book searches.
+
+| Folder | Chapter | How to start |
 |---|---|---|
-| [`first-program`](first-program) | Your first program | Aimee takes one note and adds it to `notes.txt` |
-
-## Run them
-
-Go into the folder of the chapter first.
-
-| Language | Command |
-|---|---|
-| Python | `python3 aimee.py` |
-| Go | `go run aimee.go` |
-| Rust | `rustc --edition 2024 aimee.rs`, then `./aimee` (Windows: `.\aimee.exe`) |
+| [`first-program`](first-program) | Your first program | `python3 aimee.py`, `go run aimee.go`, or `rustc --edition 2024 aimee.rs` and then `./aimee` |
+| [`building-blocks`](building-blocks) | The building blocks: variables, conditions and loops | `python3 aimee.py TEXT...` or `python3 aimee.py`, `python3 saving.py`, `go run saving.go`, or `rustc --edition 2024 saving.rs` and then `./saving` |
+| [`functions-and-lists`](functions-and-lists) | Functions, lists and maps | `python3 aimee.py add TEXT...`, `list`, `find WORD` or `words`; `python3 show.py`, `shorten.py`, `scope.py`, `boxes.py`, `drinks.py`; `go run drinks.go`; `rustc --edition 2024 drinks.rs` and then `./drinks` |
 
 ## Test them
 
-`python3 test.py` runs all programs with a note, with an empty note and without input, and compares the results with the book. It needs Python, Go and Rust. GitHub does the same on Linux, macOS and Windows after every change.
+`python3 test.py` runs the programs of all chapters and compares the results with the book. `python3 test.py first-program` tests one chapter. A chapter is skipped if you do not have its language yet. GitHub runs the tests on Linux, macOS and Windows after every change.
 
-The programs are written from the text of the book. To change one, change the chapter first.
+The programs come from the repository of the book. To change one, change it there.

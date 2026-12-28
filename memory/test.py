@@ -38,7 +38,7 @@ def rust(folder, name):
 
 def faulty_c(folder):
     # Only what the checking tools report is certain. A plain run of a faulty program promises nothing.
-    for name, words, report in (("neighbor", ("electrocardiogram",), "index 16 out of bounds for type 'char [16]'"),
+    for name, words, report in (("neighbor", ("electrocardiogram",), "index 16 out of bounds"),
                                 ("late", (), "heap-use-after-free"), ("twice", (), "double-free"), ("grow", (), "heap-use-after-free"),
                                 ("gone", (), "stack-use-after-return"), ("puzzle_a", (), "index 3 out of bounds"),
                                 ("puzzle_b", (), "double-free"), ("puzzle_c", (), "heap-use-after-free")):

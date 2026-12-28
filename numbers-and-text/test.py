@@ -97,7 +97,8 @@ def overflow(folder):
     build("cc", "-fsanitize=undefined", "days.c", "-o", "days")
     check("days.c", right, run(folder, "./days", "24").stdout.strip())
     check("days.c: nothing to report", "", run(folder, "./days", "24").stderr)
-    check("days.c: overflow reported", True, "signed integer overflow: 25 * 86400000" in run(folder, "./days", "25").stderr)
+    # gcc multiplies the constants first, clang goes step by step, so the numbers in the report differ
+    check("days.c: overflow reported", True, "signed integer overflow" in run(folder, "./days", "25").stderr)
     build("cc", "-fsanitize=undefined", "grows.c", "-o", "grows")
     check("grows.c", "6 is greater than 5", run(folder, "./grows", "5").stdout.strip())
     check("grows.c: overflow reported", True, "signed integer overflow" in run(folder, "./grows", str(BIGGEST)).stderr)

@@ -1,0 +1,14 @@
+[Unit]
+Description=Aimee keeps notes and answers queries
+
+[Service]
+ExecStart=/usr/local/bin/aimeed
+Environment=AIMEE_NOTES=/srv/aimee
+Environment=AIMEE_DB=/var/lib/aimee/aimee.db
+StateDirectory=aimee
+StateDirectoryMode=0700
+User=aimee
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

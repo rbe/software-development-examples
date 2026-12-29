@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/term"
 
-	"example.org/aimee/store"
-	"example.org/aimee/web"
+	"example.org/aimee/store/sqlite"
 )
 
 const shortest = 15 // characters
@@ -27,11 +27,11 @@ func setUser(database, name string) error {
 	if n := utf8.RuneCountInString(password); n < shortest {
 		return fmt.Errorf("the password has only %d characters", n)
 	}
-	notes, err := store.Open(database)
+	notes, err := sqlite.Open(database, time.Now)
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(notes.SetUser(name, web.Hash(password)), notes.Close()); err != nil {
+	if err := errors.Join(notes.SetUser(name, password), notes.Close()); err != nil {
 		return err
 	}
 	fmt.Printf("%s can log in now.\n", name)

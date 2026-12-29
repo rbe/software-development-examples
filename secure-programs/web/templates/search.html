@@ -1,0 +1,35 @@
+{{template "top" .}}
+{{template "menu" .}}
+<main>
+  <h1>Aimee</h1>
+  <form id="search" action="/" role="search">
+    <label for="q">Search your notes</label>
+    <input id="q" name="q" type="search" value="{{.Query}}" aria-describedby="hint message">
+    <label for="by">Show first</label>
+    <select id="by" name="by">
+      <option value="best">the best hits</option>
+      <option value="newest"{{if eq .By "newest"}} selected{{end}}>the newest notes</option>
+    </select>
+    <button>Search</button>
+    <p id="hint">For example: terrace and not winter, since:2026-05</p>
+  </form>
+  <p id="message" role="status">{{.Message}}</p>
+  <ol id="hits">
+    {{range .Hits}}
+    <li><a href="/note/{{.Source}}">{{.Title}}</a><p>{{.Excerpt}}</p></li>
+    {{end}}
+  </ol>
+  {{if .Undo}}
+  <form action="/undo" method="post">
+    <button>Bring back: {{.Undo}}</button>
+  </form>
+  {{end}}
+  {{if .Other}}
+  <form action="/login/other" method="post">
+    <button>Connect my account at {{.Other}}</button>
+  </form>
+  {{end}}
+</main>
+<script src="/static/search.js"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@ const hits = document.querySelector("#hits");
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const address = "?" + new URLSearchParams({ q: form.q.value });
+  const address = "?" + new URLSearchParams({ q: form.q.value, by: form.by.value });
   try {
     const answer = await fetch("/search" + address);
     if (answer.status === 401) {

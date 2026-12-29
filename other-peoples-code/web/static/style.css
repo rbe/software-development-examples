@@ -21,7 +21,7 @@ label {
   font-weight: bold;
 }
 
-input, textarea, button {
+input, select, textarea, button {
   font: inherit;
   padding: 0.5rem;
   border: 1px solid #64748b;

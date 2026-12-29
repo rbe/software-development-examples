@@ -14,7 +14,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
-	"example.org/aimee/store"
+	"example.org/aimee/login"
 )
 
 // Other is another service that says who somebody is, by OpenID Connect.
@@ -110,11 +110,11 @@ func (o *Other) redeem(ctx context.Context, code, nonce, verifier string) (*oidc
 // recognize decides what the proof is good for. The other service says who somebody is.
 // Whether this person may enter is for Aimee to decide.
 func (s *server) recognize(w http.ResponseWriter, r *http.Request, proof *oidc.IDToken) {
-	user, err := s.store.UserByToken(store.Session, s.token(r, store.Session))
+	user, err := s.users.UserByToken(login.Session, s.token(r, login.Session))
 	if err == nil { // logged in already: connect the two accounts
-		err = s.store.Connect(user, proof.Issuer, proof.Subject)
+		err = s.users.Connect(user, proof.Issuer, proof.Subject)
 	} else if errors.Is(err, fs.ErrNotExist) {
-		user, err = s.store.UserByIdentity(proof.Issuer, proof.Subject)
+		user, err = s.users.UserByIdentity(proof.Issuer, proof.Subject)
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

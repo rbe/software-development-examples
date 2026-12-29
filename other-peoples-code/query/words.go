@@ -51,16 +51,3 @@ func isDate(text string) bool {
 	_, day := time.Parse("2006-01-02", text)
 	return month == nil || day == nil
 }
-
-// Wanted returns the words of a query that a note should contain, without those after "not".
-func Wanted(node Node) []string {
-	switch n := node.(type) {
-	case Word:
-		return []string{n.Text}
-	case And:
-		return append(Wanted(n.Left), Wanted(n.Right)...)
-	case Or:
-		return append(Wanted(n.Left), Wanted(n.Right)...)
-	}
-	return nil
-}

@@ -46,8 +46,8 @@ def aimee(folder):
 
 def arrows(folder):
     """An import may only lead to a package that stands further down."""
-    layers = [["cmd/aimeed", "cmd/aimee-query", "cmd/aimee-import"], ["web"], ["api"], ["search"], ["store"],
-              ["importer", "reader", "watch"], ["document", "pdf"], ["query"]]
+    layers = [["cmd/aimeed", "cmd/aimee-query", "cmd/aimee-import", "cmd/aimee-sync"], ["web"], ["api"], ["store/sqlite", "store/memory"],
+              ["importer", "reader", "watch"], ["login"], ["core"], ["document", "pdf"], ["query"], ["sync/folder", "sync/wire"], ["sync"]]
     layer = {name: number for number, names in enumerate(layers) for name in names}
     for name in layer:
         result = run(folder, "go", "list", "-f", '{{join .Imports " "}}', "./" + name)
@@ -130,6 +130,11 @@ def pdf_files(folder):
     check("words stay words", True, "Größenwahn for coffee and the baffling question of the\nunofficial key." in text)
     found = run(folder, sys.executable, "aimee.py", "search", "lanterns").stdout
     check("the search finds the lanterns", "minutes-of-the-autumn-meeting.txt: Minutes of the autumn meeting\nFound: 1\n", found)
+    text = replaced(folder / "importer" / "importer.go", '\t".pdf": PDF, // bytes, not text\n', "")
+    run(folder, "make", "bin/aimee-import")
+    result = run(folder, "bin/aimee-import", "notes", "samples/minutes.pdf")
+    check("without the line in formats, no PDF", 'Not imported: minutes.pdf: no importer for ".pdf"\n', result.stderr)
+    (folder / "importer" / "importer.go").write_text(text, encoding="utf-8")
     users = [path.relative_to(folder).as_posix() for path in folder.rglob("*.go") if "klippa-app" in path.read_text(encoding="utf-8")]
     check("only one package knows the library", ["pdf/pdf.go", "pdf/pdf_test.go"], sorted(users))
     text = replaced(folder / "pdf" / "pdf.go", "\t\tFSConfig: wazero.NewFSConfig(), // without this line it sees the whole disk\n", "")

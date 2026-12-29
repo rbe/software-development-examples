@@ -1,4 +1,4 @@
-// Package api is the HTTP interface of Aimee. It knows nothing about folders or indexes.
+// Package api is the HTTP interface of Aimee. It turns requests into questions to the core.
 package api
 
 import (
@@ -11,20 +11,11 @@ import (
 	"net/http"
 	"net/url"
 
-	"example.org/aimee/document"
+	"example.org/aimee/core"
 	"example.org/aimee/query"
-	"example.org/aimee/search"
-	"example.org/aimee/store"
 )
 
-// Notes is what the interface needs from the rest of Aimee.
-type Notes interface {
-	search.Source
-	Get(name string) (store.Note, error)             // fs.ErrNotExist if there is none
-	Add(title, text string) (name string, err error) // never replaces a note
-}
-
-// Hit is a search.Hit in JSON.
+// Hit is a core.Hit in JSON.
 type Hit struct {
 	Source  string  `json:"source"`
 	Title   string  `json:"title"`
@@ -32,7 +23,7 @@ type Hit struct {
 	Excerpt string  `json:"excerpt"`
 }
 
-// Note is a store.Note in JSON.
+// Note is a core.Note in JSON.
 type Note struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`
@@ -53,11 +44,11 @@ type Problem struct {
 
 const maxBody = 64 << 10 // bytes in a request
 
-type server struct{ notes Notes }
+type server struct{ aimee *core.Aimee }
 
 // New returns the handler for all addresses of the interface.
-func New(notes Notes) http.Handler {
-	s := server{notes}
+func New(aimee *core.Aimee) http.Handler {
+	s := server{aimee}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /notes/{name}", s.read)
@@ -67,10 +58,14 @@ func New(notes Notes) http.Handler {
 
 func (s server) search(w http.ResponseWriter, r *http.Request) {
 	text := r.URL.Query().Get("q")
-	found, err := search.Find(s.notes, text)
+	found, err := s.aimee.Search(r.URL.Query().Get("by"), text)
 	var mistake *query.Error
 	if errors.As(err, &mistake) {
 		send(w, http.StatusBadRequest, Problem{mistake.Message, mistake.Position})
+		return
+	}
+	if errors.Is(err, core.ErrUnknown) {
+		send(w, http.StatusBadRequest, Problem{Error: err.Error()})
 		return
 	}
 	if err != nil {
@@ -86,7 +81,7 @@ func (s server) search(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s server) read(w http.ResponseWriter, r *http.Request) {
-	note, err := s.notes.Get(r.PathValue("name"))
+	note, err := s.aimee.Get(r.PathValue("name"))
 	if errors.Is(err, fs.ErrNotExist) {
 		send(w, http.StatusNotFound, Problem{Error: "there is no note with this name"})
 		return
@@ -115,12 +110,12 @@ func (s server) add(w http.ResponseWriter, r *http.Request) {
 		send(w, http.StatusBadRequest, Problem{Error: "needed: JSON with a title and a text"})
 		return
 	}
-	title, err := document.CleanTitle(note.Title)
-	if err != nil {
-		send(w, http.StatusBadRequest, Problem{Error: err.Error()})
+	name, err := s.aimee.Add(note.Title, note.Text)
+	var refused core.Refused
+	if errors.As(err, &refused) {
+		send(w, http.StatusBadRequest, Problem{Error: refused.Error()})
 		return
 	}
-	name, err := s.notes.Add(title, note.Text)
 	if err != nil {
 		failed(w, err)
 		return

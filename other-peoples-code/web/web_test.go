@@ -11,20 +11,27 @@ import (
 	"testing"
 	"time"
 
-	"example.org/aimee/store"
+	"example.org/aimee/core"
+	"example.org/aimee/store/memory"
+	"example.org/aimee/store/sqlite"
 	"example.org/aimee/trials/provider"
 )
 
 const secret = "correct horse battery staple"
 
+// inside puts a core around a place for notes.
+func inside(notes core.Notes) *core.Aimee {
+	return core.New(core.Ways{"best": core.Best(notes), "newest": core.Newest(notes)}, notes, time.Now)
+}
+
 // start runs Aimee with one user, noor, and gives back a browser without pictures.
-func start(t *testing.T, change func(claims map[string]any)) (address string, browser *http.Client, notes *store.Store) {
-	notes, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+func start(t *testing.T, change func(claims map[string]any)) (address string, browser *http.Client, notes *sqlite.Store) {
+	notes, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { notes.Close() })
-	if err := notes.SetUser("noor", Hash(secret)); err != nil {
+	if err := notes.SetUser("noor", secret); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +51,7 @@ func start(t *testing.T, change func(claims map[string]any)) (address string, br
 	if err != nil {
 		t.Fatal(err)
 	}
-	aimee.Config.Handler, err = New(notes, address, other)
+	aimee.Config.Handler, err = New(inside(notes), notes, address, other)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +100,7 @@ func want(t *testing.T, what string, status int, body string, wantStatus int, wa
 
 func TestNothingWithoutLogin(t *testing.T) {
 	address, browser, notes := start(t, nil)
-	name, err := notes.Add("Ladder", "In the shed.")
+	name, err := inside(notes).Add("Ladder", "In the shed.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +176,7 @@ func TestGuards(t *testing.T) {
 
 func TestCookiesOverHTTPS(t *testing.T) {
 	_, _, notes := start(t, nil)
-	aimee, err := New(notes, "https://aimee.example", nil)
+	aimee, err := New(inside(notes), notes, "https://aimee.example", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,16 +188,6 @@ func TestCookiesOverHTTPS(t *testing.T) {
 	cookies := answer.Result().Cookies()
 	if len(cookies) != 2 || cookies[0].Name != "__Host-session" || !cookies[0].Secure || !cookies[0].HttpOnly {
 		t.Errorf("cookies: %v", cookies)
-	}
-}
-
-func TestPasswords(t *testing.T) {
-	one, two := Hash(secret), Hash(secret)
-	if one == two {
-		t.Error("no salt")
-	}
-	if !Check(secret, one) || !Check(secret, two) || Check(secret+" ", one) || Check("", "") {
-		t.Error("Check is wrong")
 	}
 }
 
@@ -277,4 +274,26 @@ func TestSpoiledProofs(t *testing.T) {
 			want(t, name, status, body, 401, "did not work")
 		})
 	}
+}
+
+// The pages do not notice where the notes are. The users stay in the database.
+func TestNotesInMemory(t *testing.T) {
+	_, _, users := start(t, nil)
+	notes := memory.New()
+	name, err := inside(notes).Add("Ladder", "In the shed.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	aimee := httptest.NewUnstartedServer(nil)
+	address := "http://" + aimee.Listener.Addr().String()
+	if aimee.Config.Handler, err = New(inside(notes), users, address, nil); err != nil {
+		t.Fatal(err)
+	}
+	aimee.Start()
+	t.Cleanup(aimee.Close)
+	jar, _ := cookiejar.New(nil)
+	browser := &http.Client{Jar: jar}
+	post(t, browser, address+"/login", "name", "noor", "password", secret)
+	status, body := get(t, browser, address+"/?q=ladder")
+	want(t, "search", status, body, 200, "/note/"+name)
 }

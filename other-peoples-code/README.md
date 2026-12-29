@@ -32,7 +32,7 @@ Programs get the same notes as JSON, with the cookie of a login:
 
 | Request | Answer |
 |---|---|
-| `GET /search?q=QUERY` | `200`, `{"query", "hits": [{"source", "title", "score", "excerpt"}]}`, at most 100 hits, the best first |
+| `GET /search?q=QUERY`, and `&by=newest` for the newest notes first | `200`, `{"query", "hits": [{"source", "title", "score", "excerpt"}]}`, at most 100 hits, the best first unless you ask for the newest |
 | `GET /notes/NAME` | `200`, `{"name", "title", "text"}` |
 | `POST /notes` with `{"title", "text"}` as `application/json` | `201`, `{"name"}`, and the address in `Location` |
 
@@ -42,7 +42,7 @@ A request that does not work gets a status from 400 and `{"error"}`, with a `"po
     curl -b cookies.txt 'http://127.0.0.1:8080/search?q=ladder'
     AIMEE_SESSION=... python3 clients/ask.py ladder not cellar
 
-A note that arrives over HTTP is only in the database and has no file. Copy the database with `sqlite3 aimee.db ".backup copy.db"`, never with `cp` while the service runs. The settings are environment variables:
+A note that arrives over HTTP is only in the database and has no file. Its page has a button that deletes it, and the search page can then bring back the last note that you deleted, until `aimeed` stops. A note with a file goes when its file goes. Copy the database with `sqlite3 aimee.db ".backup copy.db"`, never with `cp` while the service runs. The settings are environment variables:
 
 | Variable | Meaning | If it is missing |
 |---|---|---|
@@ -56,25 +56,56 @@ A note that arrives over HTTP is only in the database and has no file. Copy the 
 
 `deploy/aimeed.service` runs it as a service under systemd, and `deploy/fence.conf` takes away the rights that it does not need. The fence allows connections on this computer only, so a login through another service also needs `IPAddressAllow=` with the addresses of that service.
 
+## Two devices
+
+`bin/aimee-sync` keeps the folders of notes on two devices alike, even if one of them had no network for a while. One device waits, the other one connects:
+
+    AIMEE_DEVICE=workshop AIMEE_SYNC_KEY=... bin/aimee-sync serve
+    AIMEE_DEVICE=train AIMEE_SYNC_KEY=... bin/aimee-sync once https://workshop.example
+    AIMEE_DEVICE=train AIMEE_SYNC_KEY=... bin/aimee-sync follow https://workshop.example
+
+| Variable | Meaning | If it is missing |
+|---|---|---|
+| `AIMEE_DEVICE` | the name of this device, letters a to z and digits | it does not start |
+| `AIMEE_SYNC_KEY` | a secret of at least 20 characters, the same on all devices | it does not start |
+| `AIMEE_NOTES` | the folder of notes, which must exist | `notes` |
+| `AIMEE_SYNC_PORT` | the port for `serve`, on this computer only; a program in front brings TLS | `8070` |
+| `AIMEE_INTERVAL` | the time between two exchanges with `follow` | `2s` |
+
+If a note was changed on both sides, one text keeps the name. The other one becomes a note of its own, with `-conflict-`, the device and a number in its name. Join them by hand and delete the copy. To know what is new, `aimee-sync` keeps a journal in the hidden folder `.aimee-sync` beside the notes, with their texts.
+
+- Every device needs a name of its own, for good. If you restore a folder from a backup or copy it to another device, choose a name that was never used.
+- Run only one `aimee-sync` for a folder at a time.
+- Deletions travel too, so this is no backup.
+- Notes that were added in the browser are only in the database and stay on their device. So do files that are not `.txt` or `.md`, not in UTF-8, or larger than 1 MB.
+- Names that differ only in upper and lower case are two notes on Linux and one on Windows and macOS. Avoid them.
+
+## Without make, and the packages
+
 Without make, on Windows for example, these commands build the same programs. Then copy `splitter/target/release/splitter.dll` to `bin/splitter.so`:
 
     go build -trimpath -o bin/ ./cmd/aimee-query
     go build -trimpath -o bin/ ./cmd/aimee-import
     go build -trimpath -o bin/ ./cmd/aimeed
+    go build -trimpath -o bin/ ./cmd/aimee-sync
     cargo build --release --locked --manifest-path splitter/Cargo.toml
 
-The packages in Go, from the outside to the inside. An import only leads down this table, and `go list` shows it.
+The packages in Go, from the outside to the inside. An import only leads down this table. The packages `core`, `document` and `query` are the inside: they know neither the web nor a database, and a test in `core` checks that. Why it is so stands in `docs/decisions/`.
 
 | Package | What it knows, and nobody else |
 |---|---|
 | `cmd/...` | the settings, and how the parts are put together |
-| `web`, `api` | pages, login and cookies; the form of the JSON |
-| `search` | which documents come first, how many, and what is shown of them |
-| `store` | the database: its tables, SQL and transactions |
+| `web`, `api` | pages and cookies; the form of the JSON |
+| `store/sqlite`, `store/memory` | two places for notes: a database with its tables, SQL and transactions, which keeps the users too, and the memory of the program, for tests |
 | `importer`, `reader`, `watch` | the formats of other programs; how files are read; how a change in the folder is noticed |
+| `login` | what a user is, and how a password is checked; it knows nothing about notes |
+| `core` | everything that Aimee does with notes: adding, removing, the ways to search. `core.Notes` says what it expects of a place for notes, and `store/storetest` checks it |
 | `document` | the states of a document, and the rules for titles and file names |
 | `pdf` | which library reads PDF files, and what it may do |
 | `query` | the query language and what counts as a word |
+| `sync` | when a change is new, old or in conflict, and what then stands in a note. It imports nothing of the rest. `sync/folder` knows its files, `sync/wire` its form in HTTP |
+
+`api` and `web` ask the core and import neither of the two places. `cmd/aimeed` chooses the database. A new place for notes needs a test of a few lines that calls `storetest.Test`. A new way to search is a function of the type `core.Way`, a new kind of file one line in `formats` in the package `importer`, and a new kind of node in the query language needs a method in every `query.Visitor`.
 
 A document goes through the states `new`, `read`, `indexed` and `searchable`, or ends in `failed`. A forbidden step stops the program, because it is a mistake in the code.
 

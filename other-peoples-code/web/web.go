@@ -14,7 +14,8 @@ import (
 	"time"
 
 	"example.org/aimee/api"
-	"example.org/aimee/store"
+	"example.org/aimee/core"
+	"example.org/aimee/login"
 )
 
 //go:embed templates static
@@ -22,22 +23,34 @@ var files embed.FS
 
 var pages = template.Must(template.ParseFS(files, "templates/*.html"))
 
+// Users answers what the pages have to know about people. Each question gets the smallest answer.
+type Users interface {
+	UserByPassword(name, password string) (login.User, error)
+	UserByToken(kind, token string) (login.User, error)
+	UserByIdentity(issuer, subject string) (login.User, error)
+	Connect(user login.User, issuer, subject string) error
+	NewToken(kind string, user login.User, lasts time.Duration) (string, error)
+	DropToken(token string) error
+}
+
 type server struct {
-	store    *store.Store
+	aimee    *core.Aimee
+	users    Users
 	host     string // of our own address, such as 127.0.0.1:8080
 	https    bool
 	other    *Other // nil if there is no other service
 	attempts *limiter
+	done     *history
 }
 
 // New returns the handler for everything that aimeed answers. The address is the one that
 // the browser sees, such as https://aimee.example. Without another service for the login, other is nil.
-func New(notes *store.Store, address string, other *Other) (http.Handler, error) {
+func New(aimee *core.Aimee, users Users, address string, other *Other) (http.Handler, error) {
 	own, err := url.Parse(address)
 	if err != nil {
 		return nil, err
 	}
-	s := &server{notes, own.Host, own.Scheme == "https", other, newLimiter()}
+	s := &server{aimee, users, own.Host, own.Scheme == "https", other, newLimiter(), newHistory()}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.FileServerFS(files))
@@ -50,11 +63,13 @@ func New(notes *store.Store, address string, other *Other) (http.Handler, error)
 	}
 	mux.Handle("GET /{$}", s.members(s.search, toLogin))
 	mux.Handle("GET /note/{name}", s.members(s.note, toLogin))
+	mux.Handle("POST /note/{name}/delete", s.members(s.remove, toLogin))
+	mux.Handle("POST /undo", s.members(s.undo, toLogin))
 	mux.Handle("GET /new", s.members(s.newNote, toLogin))
 	mux.Handle("POST /new", s.members(s.add, toLogin))
 
-	programs := api.New(notes)
-	answer := s.members(func(w http.ResponseWriter, r *http.Request, _ store.User) {
+	programs := api.New(aimee)
+	answer := s.members(func(w http.ResponseWriter, r *http.Request, _ login.User) {
 		programs.ServeHTTP(w, r)
 	}, noAnswer)
 	mux.Handle("/search", answer)
@@ -82,12 +97,12 @@ func (s *server) guard(next http.Handler) http.Handler {
 	})
 }
 
-type page func(w http.ResponseWriter, r *http.Request, user store.User)
+type page func(w http.ResponseWriter, r *http.Request, user login.User)
 
 // members calls next only for a user who is logged in, and refuse for everybody else.
 func (s *server) members(next page, refuse http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, err := s.store.UserByToken(store.Session, s.token(r, store.Session))
+		user, err := s.users.UserByToken(login.Session, s.token(r, login.Session))
 		if errors.Is(err, fs.ErrNotExist) {
 			refuse(w, r)
 			return

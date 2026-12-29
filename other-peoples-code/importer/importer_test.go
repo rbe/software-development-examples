@@ -23,6 +23,7 @@ func TestImportRefuses(t *testing.T) {
 		{"plan.doc", "x", `plan.doc: no importer for ".doc"`},
 		{"half.pdf", "%PDF-1.7", "half.pdf: not a PDF file, or damaged"},
 		{"empty.md", "\n", "empty.md: no title and no text"},
+		{"noise.xyz", "\xe9", `noise.xyz: no importer for ".xyz"`},
 		{"old.md", "Caf\xe9", "old.md: not UTF-8"},
 		{"big.csv", strings.Repeat("a", largest+1), "big.csv: larger than 10 MiB"},
 		{"list.csv", "title,date\nLadder,May\n", `list.csv: line 2: "May" is not a day like 2026-05-14`},

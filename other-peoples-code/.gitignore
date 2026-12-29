@@ -2,6 +2,10 @@
 /notes/
 /practice/
 /imported/
+/workshop/
+/train/
+/copies/
+.aimee-sync/
 *.db
 *.db-shm
 *.db-wal

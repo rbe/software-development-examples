@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"example.org/aimee/store"
+	"example.org/aimee/login"
 )
 
 const (
@@ -35,15 +35,13 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		s.showLogin(w, http.StatusTooManyRequests, fmt.Sprintf("Too many wrong attempts. Wait %d seconds.", seconds))
 		return
 	}
-	user, err := s.store.User(name)
+	user, err := s.users.UserByPassword(name, password)
 	if errors.Is(err, fs.ErrNotExist) {
-		user = store.User{Password: nobody}
-	} else if err != nil {
-		failed(w, err)
+		s.showLogin(w, http.StatusUnauthorized, "The name or the password is wrong.")
 		return
 	}
-	if !Check(password, user.Password) {
-		s.showLogin(w, http.StatusUnauthorized, "The name or the password is wrong.")
+	if err != nil {
+		failed(w, err)
 		return
 	}
 	s.attempts.right(who)
@@ -53,43 +51,43 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 // counterFor says where an attempt is counted. A browser in which this user has logged in
 // before has a counter of its own. All others share one, whatever name they try.
 func (s *server) counterFor(r *http.Request, name string) string {
-	device := s.token(r, store.Device)
-	if user, err := s.store.UserByToken(store.Device, device); err == nil && user.Name == name {
+	device := s.token(r, login.Device)
+	if user, err := s.users.UserByToken(login.Device, device); err == nil && user.Name == name {
 		return device
 	}
 	return "strangers"
 }
 
 // enter begins a session for a user who has proved who they are. An older one in this browser ends.
-func (s *server) enter(w http.ResponseWriter, r *http.Request, user store.User) {
-	if err := s.store.DropToken(s.token(r, store.Session)); err != nil {
+func (s *server) enter(w http.ResponseWriter, r *http.Request, user login.User) {
+	if err := s.users.DropToken(s.token(r, login.Session)); err != nil {
 		failed(w, err)
 		return
 	}
-	session, err := s.store.NewToken(store.Session, user, sessionLasts)
+	session, err := s.users.NewToken(login.Session, user, sessionLasts)
 	if err != nil {
 		failed(w, err)
 		return
 	}
-	http.SetCookie(w, s.cookie(store.Session, session, sessionLasts))
+	http.SetCookie(w, s.cookie(login.Session, session, sessionLasts))
 
-	known, err := s.store.UserByToken(store.Device, s.token(r, store.Device))
+	known, err := s.users.UserByToken(login.Device, s.token(r, login.Device))
 	if err != nil || known.ID != user.ID {
-		device, err := s.store.NewToken(store.Device, user, deviceLasts)
+		device, err := s.users.NewToken(login.Device, user, deviceLasts)
 		if err != nil {
 			failed(w, err)
 			return
 		}
-		http.SetCookie(w, s.cookie(store.Device, device, deviceLasts))
+		http.SetCookie(w, s.cookie(login.Device, device, deviceLasts))
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
-	if err := s.store.DropToken(s.token(r, store.Session)); err != nil {
+	if err := s.users.DropToken(s.token(r, login.Session)); err != nil {
 		failed(w, err)
 		return
 	}
-	http.SetCookie(w, s.cookie(store.Session, "", -time.Second))
+	http.SetCookie(w, s.cookie(login.Session, "", -time.Second))
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

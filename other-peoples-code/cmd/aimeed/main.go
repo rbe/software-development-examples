@@ -19,9 +19,10 @@ import (
 	"time"
 
 	"example.org/aimee/api"
+	"example.org/aimee/core"
 	"example.org/aimee/document"
 	"example.org/aimee/reader"
-	"example.org/aimee/store"
+	"example.org/aimee/store/sqlite"
 	"example.org/aimee/watch"
 	"example.org/aimee/web"
 )
@@ -83,6 +84,17 @@ func other(address string) *web.Other {
 	return service
 }
 
+// ways returns the ways to search, each with a line in the log. The query is private and stays out of it.
+func ways(source core.Source) core.Ways {
+	ways := core.Ways{"best": core.Best(source), "newest": core.Newest(source)}
+	for name, way := range ways {
+		ways[name] = core.Measured(way, func(hits int, took time.Duration) {
+			log.Printf("Search, %s: %d hits in %.1f ms", name, hits, float64(took.Microseconds())/1000)
+		})
+	}
+	return ways
+}
+
 func run(ctx context.Context, path, database string, port int, every time.Duration, workers int) error {
 	// Always this computer. A program in front of aimeed brings TLS and the way to the outside.
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -97,25 +109,20 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 	}
 	fmt.Printf("Watching %s: %d notes\n", path, len(state))
 
-	notes, err := store.Open(database)
+	notes, err := sqlite.Open(database, time.Now)
 	if err != nil {
 		return err
 	}
 	defer notes.Close()
-	remove := func(name string) {
-		if err := notes.Delete(name); err != nil {
-			log.Println("Not deleted:", err)
+	aimee := core.New(ways(notes), notes, time.Now)
+	take := func(d *document.Document) {
+		if err := aimee.Take(d); err != nil {
+			log.Println("Skipped:", err)
 		}
 	}
-	take := func(d *document.Document) {
-		if d.State() == document.Failed {
-			log.Println("Skipped:", d.Problem())
-			remove(d.Name())
-			return
-		}
-		d.Index()
-		if err := notes.Put(d); err != nil {
-			log.Println("Not stored:", err)
+	forget := func(name string) {
+		if err := aimee.Forget(name); err != nil {
+			log.Println("Not deleted:", err)
 		}
 	}
 
@@ -126,7 +133,7 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 	}
 	for _, name := range known {
 		if _, exists := state[name]; !exists {
-			remove(name)
+			forget(name)
 			fmt.Println("deleted:", name)
 		}
 	}
@@ -140,7 +147,7 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 	fmt.Printf("Stored in %s: %d notes, after %d ms\n", database, number, took)
 
 	address := strings.TrimSuffix(setting("AIMEE_ADDRESS", "http://"+listener.Addr().String()), "/")
-	pages, err := web.New(notes, address, other(address))
+	pages, err := web.New(aimee, notes, address, other(address))
 	if err != nil {
 		return err
 	}
@@ -154,7 +161,7 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 
 	err = watch.Folder(ctx, path, every, state, func(change watch.Change) {
 		if change.Kind == "deleted" {
-			remove(change.Name)
+			forget(change.Name)
 		} else {
 			reader.Read(ctx, path, []string{change.Name}, 1, take)
 		}

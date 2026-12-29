@@ -7,12 +7,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"unicode/utf8"
 
-	"example.org/aimee/document"
+	"example.org/aimee/core"
+	"example.org/aimee/login"
 	"example.org/aimee/query"
-	"example.org/aimee/search"
-	"example.org/aimee/store"
 )
 
 const maxForm = 256 << 10 // bytes in a form
@@ -25,19 +23,22 @@ type view struct {
 	Message string
 	Wrong   bool // the message is about a mistake
 	Query   string
-	Hits    []search.Hit
-	Note    store.Note
+	By      string // the way to search
+	Undo    string // what can be brought back
+	Hits    []core.Hit
+	Note    core.Note
 }
 
-func (s *server) search(w http.ResponseWriter, r *http.Request, user store.User) {
-	v := view{Title: "Aimee", User: user.Name, Other: s.other.label(), Query: r.URL.Query().Get("q")}
+func (s *server) search(w http.ResponseWriter, r *http.Request, user login.User) {
+	v := view{Title: "Aimee", User: user.Name, Other: s.other.label(), Query: r.URL.Query().Get("q"),
+		By: r.URL.Query().Get("by"), Undo: s.done.label(user.ID)}
 	if v.Query == "" {
 		show(w, http.StatusOK, "search.html", v)
 		return
 	}
-	hits, err := search.Find(s.store, v.Query)
+	hits, err := s.aimee.Search(v.By, v.Query)
 	var mistake *query.Error
-	if errors.As(err, &mistake) {
+	if errors.As(err, &mistake) || errors.Is(err, core.ErrUnknown) {
 		v.Message, v.Wrong = err.Error(), true
 		show(w, http.StatusBadRequest, "search.html", v)
 		return
@@ -51,8 +52,8 @@ func (s *server) search(w http.ResponseWriter, r *http.Request, user store.User)
 	show(w, http.StatusOK, "search.html", v)
 }
 
-func (s *server) note(w http.ResponseWriter, r *http.Request, user store.User) {
-	note, err := s.store.Get(r.PathValue("name"))
+func (s *server) note(w http.ResponseWriter, r *http.Request, user login.User) {
+	note, err := s.aimee.Get(r.PathValue("name"))
 	if errors.Is(err, fs.ErrNotExist) {
 		http.Error(w, "There is no note with this name.", http.StatusNotFound)
 		return
@@ -64,28 +65,25 @@ func (s *server) note(w http.ResponseWriter, r *http.Request, user store.User) {
 	show(w, http.StatusOK, "note.html", view{Title: note.Title, User: user.Name, Note: note})
 }
 
-func (s *server) newNote(w http.ResponseWriter, r *http.Request, user store.User) {
+func (s *server) newNote(w http.ResponseWriter, r *http.Request, user login.User) {
 	show(w, http.StatusOK, "new.html", view{Title: "New note", User: user.Name})
 }
 
-func (s *server) add(w http.ResponseWriter, r *http.Request, user store.User) {
+func (s *server) add(w http.ResponseWriter, r *http.Request, user login.User) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxForm)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "The form is too large or damaged.", http.StatusBadRequest)
 		return
 	}
 	text := strings.ReplaceAll(r.PostForm.Get("text"), "\r\n", "\n") // forms send \r\n
-	title, err := document.CleanTitle(r.PostForm.Get("title"))
-	if err == nil && !utf8.ValidString(text) {
-		err = errors.New("the text is not in UTF-8")
-	}
-	if err != nil {
+	name, err := s.aimee.Add(r.PostForm.Get("title"), text)
+	var refused core.Refused
+	if errors.As(err, &refused) {
 		show(w, http.StatusBadRequest, "new.html", view{Title: "New note", User: user.Name,
-			Message: "Not saved: " + err.Error(), Wrong: true,
-			Note: store.Note{Title: r.PostForm.Get("title"), Text: text}})
+			Message: "Not saved: " + refused.Error(), Wrong: true,
+			Note: core.Note{Title: r.PostForm.Get("title"), Text: text}})
 		return
 	}
-	name, err := s.store.Add(title, text)
 	if err != nil {
 		failed(w, err)
 		return

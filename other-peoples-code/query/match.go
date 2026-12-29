@@ -1,7 +1,5 @@
 package query
 
-import "fmt"
-
 // Note is what a query looks at: the words of a note, and its date or "".
 type Note struct {
 	Date  string
@@ -18,20 +16,15 @@ func NewNote(date, text string) Note {
 }
 
 // Match evaluates the tree for one note.
-func Match(node Node, note Note) bool {
-	switch n := node.(type) {
-	case Word:
-		return note.Words[n.Text]
-	case Since:
-		return note.Date != "" && note.Date >= n.Date
-	case Before:
-		return note.Date != "" && note.Date < n.Date
-	case Not:
-		return !Match(n.Inner, note)
-	case And:
-		return Match(n.Left, note) && Match(n.Right, note)
-	case Or:
-		return Match(n.Left, note) || Match(n.Right, note)
-	}
-	panic(fmt.Sprintf("no rule for a node of type %T", node))
-}
+func Match(node Node, note Note) bool { return Visit(node, matcher{note}) }
+
+type matcher struct{ note Note }
+
+var _ Visitor[bool] = matcher{} // the compiler checks that no kind of node is missing
+
+func (m matcher) Word(n Word) bool     { return m.note.Words[n.Text] }
+func (m matcher) Since(n Since) bool   { return m.note.Date != "" && m.note.Date >= n.Date }
+func (m matcher) Before(n Before) bool { return m.note.Date != "" && m.note.Date < n.Date }
+func (m matcher) Not(n Not) bool       { return !Visit(n.Inner, m) }
+func (m matcher) And(n And) bool       { return Visit(n.Left, m) && Visit(n.Right, m) }
+func (m matcher) Or(n Or) bool         { return Visit(n.Left, m) || Visit(n.Right, m) }

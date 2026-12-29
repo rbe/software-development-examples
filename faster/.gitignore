@@ -1,0 +1,16 @@
+# Private: your own notes, and the copy for trying things out
+/notes/
+/practice/
+
+# Keys and passwords
+.env
+
+# Made by programs, and made again at any time
+__pycache__/
+*.exe
+/bin/
+/splitter/target/
+/big/
+/grid
+*.test
+cpu.out

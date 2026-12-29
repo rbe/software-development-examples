@@ -1,0 +1,10 @@
+What is the capital of Australia? Answer in one sentence.
+What is 4817 times 2936? Give only the number.
+How many times does the letter r occur in the word strawberry? Give only the number.
+Which day of the week was 14 May 2026? Answer in one sentence.
+Who wrote the programming book "The Practice of Quiet Code", and in which year did it appear?
+Which of these notes mentions the river? 1. Swim before the river gets cold. 2. Water the hedge. Give only the number.
+Translate into German: The library card is in the desk drawer.
+What does the Python expression "a-b".split("-") return? Give only the result.
+In our apartment, where is the main water valve? Answer in one sentence.
+What is the latest version of Go? Answer in one sentence.

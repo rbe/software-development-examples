@@ -1,0 +1,11 @@
+[Unit]
+Description=Aimee watches the folder of notes
+
+[Service]
+ExecStart=/usr/local/bin/aimeed
+Environment=AIMEE_NOTES=/srv/aimee
+User=aimee
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -23,8 +23,12 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`query-language`](query-language) | Parsers and interpreters: a small language of your own | With the folder `collection` beside the programs: `go build -o bin/ ./cmd/aimee-query`, `go test ./query` and `python3 -m pytest`; then `python3 aimee.py --notes collection search "terrace and not winter"` |
 | [`racket`](racket) | Guest: Lisp, Scheme and Racket | With the folder `collection` in `../aimee`: `racket query.rkt ../aimee/collection "(and terrace (not winter))"` and `racket saved.rkt`; then `rustc --edition 2024 show.rs` |
 | [`source-to-machine`](source-to-machine) | Compilers and build tools: from source code to the machine | With the folder `collection` beside the programs: `make`, then `make test`; the small programs are in `parts/` |
+| [`faster`](faster) | Performance: faster, but measured | With the folder `collection` beside the programs: `make`, then `make test`; `python3 big.py big 2000` makes the folder for the measurements |
+| [`smalltalk`](smalltalk) | Guest: Smalltalk, the living system | With Pharo 14 in the folder `~/pharo` as in the chapter: `vm/pharo --headless Pharo.image st start.st --save --quit`, then `vm/pharo --headless Pharo.image test Aimee` |
+| [`operating-system`](operating-system) | The operating system: processes, files, rights | With the folder `collection` beside the programs: `make`, then `make test`; the service: `AIMEE_NOTES=collection bin/aimeed` |
 | [`clean-code`](clean-code) | Clean Code: readable for the next person | With the folder `collection` beside the programs: `python3 -m pytest`, and `python3 compare.py ranking_messy` to compare `ranking.py` with the messy version; in `overview`: `python3 -m pytest`; in `languages`: `go run count.go` |
 | [`coding-with-ai`](coding-with-ai) | Coding with AI | `go build -o bin/ ./cmd/...`, `go test ./...` and `python3 -m pytest`, with the folder `collection` beside the programs; then `bin/aimee-import imported samples/*` |
+| [`understanding-ai`](understanding-ai) | How a language model works | Start with `python3 wordmodel.py collection` and, with llama-server running, `python3 next_token.py TEXT` |
 
 ## Test them
 

@@ -1,0 +1,3 @@
+Hand the clock in
+
+A function that looks at the clock itself cannot be tested on a certain day. Give it the time as a parameter. (Patterns chapter)

@@ -1,0 +1,3 @@
+Calendar files
+
+An alarm inside an event has a DESCRIPTION of its own. The first importer took "Reminder" for the text of the note. Lines end with \r\n.

@@ -91,7 +91,9 @@ With a language model, Aimee answers a question in one sentence and names the no
 
 Then the search page has a link to `/question`. Programs send `POST /ask` with `{"question"}` as `application/json` and get `200` with `{"known", "answer", "sources": [{"name", "title", "quote"}], "given"}`. `given` names the notes that the model got, at most five. `query` is there if the model also searched for a date. If the model does not answer (`503`) or the limit for today is reached (`429`), `given` is still there.
 
-Any service with the form of chat completions and a JSON Schema for the answer works too. **The question and up to five notes then go to its provider.** Aimee prints the address at the start.
+Any service with the form of chat completions and a JSON Schema for the answer works too. **The question and up to five notes then go to its provider.** Aimee prints the address at the start. With Mistral, for example, whose interface is for business customers only, with the key in a file that Git ignores:
+
+    AIMEE_CHAT=https://api.mistral.ai/v1 AIMEE_CHAT_MODEL=ministral-8b-2512 AIMEE_CHAT_KEY_FILE=mistral.key bin/aimeed
 
 | Variable | Meaning | If it is missing |
 |---|---|---|

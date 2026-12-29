@@ -1,0 +1,25 @@
+Host server
+  HostName 127.0.0.1
+  Port 2222
+  User aimee
+  IdentityFile ~/.ssh/aimee
+
+Host server-look
+  HostName 127.0.0.1
+  Port 2222
+  User aimee
+  IdentityFile ~/.ssh/aimee-look
+
+Host server-numbers
+  HostName 127.0.0.1
+  Port 2222
+  User aimee
+  IdentityFile ~/.ssh/aimee-numbers
+  IdentitiesOnly yes
+
+Host server-night
+  HostName 127.0.0.1
+  Port 2222
+  User aimee
+  IdentityFile ~/.ssh/aimee-night
+  IdentitiesOnly yes

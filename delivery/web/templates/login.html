@@ -1,0 +1,19 @@
+{{template "top" .}}
+<main>
+  <h1>Log in to Aimee</h1>
+  <p id="message" role="alert">{{.Message}}</p>
+  <form action="/login" method="post">
+    <label for="name">Name</label>
+    <input id="name" name="name" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button>Log in</button>
+  </form>
+  {{if .Other}}
+  <form action="/login/other" method="post">
+    <button>Log in through {{.Other}}</button>
+  </form>
+  {{end}}
+</main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+	# Empty on a real server. The rehearsal names its own authority here.
+	import practice/*.caddy
+}
+
+{$AIMEE_NAME} {
+	reverse_proxy aimee:8080
+}

@@ -1,0 +1,8 @@
+# A server for models. The models themselves are not in the image.
+FROM docker.io/library/ubuntu:26.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends llama.cpp \
+ && rm -rf /var/lib/apt/lists/*
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["llama-server", "--host", "0.0.0.0", "--port", "8080"]

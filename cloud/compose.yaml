@@ -1,0 +1,59 @@
+# Aimee in four containers: podman compose up -d. The settings are in the file .env, see env.example.
+name: aimee
+
+x-fence: &fence
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  aimee:
+    <<: *fence
+    image: localhost/aimee
+    build: {context: ., dockerfile: Containerfile}
+    ports: ["127.0.0.1:${AIMEE_PORT:-8080}:8080"]
+    environment:
+      AIMEE_ADDRESS: http://127.0.0.1:${AIMEE_PORT:-8080}
+      AIMEE_OWNER: ${AIMEE_OWNER}
+      AIMEE_EMBED: http://embed:8060
+      AIMEE_CHAT: http://chat-model:8080/v1
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/data
+      - ${AIMEE_NOTES:-./notes}:/notes:ro
+    networks: [front, inside]
+
+  embed:
+    <<: *fence
+    image: localhost/aimee-embed
+    build: {context: embed, dockerfile: Containerfile}
+    environment:
+      AIMEE_MODEL: http://embed-model:8080
+    networks: [inside]
+
+  embed-model:
+    <<: *fence
+    image: localhost/llama
+    build: {context: llama, dockerfile: Containerfile}
+    command: [-m, /models/granite-278m.gguf, --alias, granite-278m, --embedding, --cache-ram, "0"]
+    volumes: ["${AIMEE_MODELS:-./models}:/models:ro"]
+    mem_limit: 1g
+    networks: [inside]
+
+  chat-model:
+    <<: *fence
+    image: localhost/llama
+    command: [-m, /models/chat.gguf, -c, "8192", -np, "2", --cache-ram, "0", --reasoning, "off"]
+    volumes: ["${AIMEE_MODELS:-./models}:/models:ro"]
+    mem_limit: 5g
+    networks: [inside]
+
+networks:
+  front:
+  inside:
+    internal: true # no way out
+
+volumes:
+  data:

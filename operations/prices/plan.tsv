@@ -1,0 +1,7 @@
+# Aimee in public, for one month
+item	usual	worst	why
+server small	1	1	always on
+public address	1	1	one for the server
+backup copies	10	10	GB
+traffic out	5	32400	the worst: 100 Mbit/s without a pause
+function	99	11160	every five minutes, at most 10 s each

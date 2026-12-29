@@ -46,6 +46,10 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`answers-with-sources`](answers-with-sources) | Retrieval (RAG): answers with sources | `make`, then `make test`; start the search by meaning as in `semantic-search`, then `llama-server -m MODEL.gguf --port 8090 -c 8192 -np 2 --cache-ram 0 --reasoning off` and `AIMEE_NOTES=collection AIMEE_EMBED=http://127.0.0.1:8060 AIMEE_CHAT=http://127.0.0.1:8090/v1 bin/aimeed` |
 | [`ai-agents`](ai-agents) | AI agents that work on their own | `make`, then `make test`; `bin/aimee-remind collection 60 2026-06-01`; `AIMEE_DB=practice.db AIMEE_OWNER=juna bin/aimee-mcp`; the fence: `python3 agent/fence.py go test ./trials/escape`; with a model on port 8090: `python3 agent/look.py collection "Who has the spare key?"` |
 | [`containers`](containers) | Containers: it runs the same everywhere | `make`, then `make test`; with Podman, a copy of `env.example` as `.env` and the two models in `models/`: `podman compose build`, `podman compose run --rm aimee user marit`, `podman compose up -d` |
+| [`cloud`](cloud) | Understanding the cloud | `make`, then `make test`; with Podman, the rehearsal: `podman build -t localhost/aimee .`, `ssh-keygen -t ed25519 -f ~/.ssh/aimee`, `podman compose -f rehearsal/compose.yaml build`, `sh rehearsal/begin.sh`, then as in the chapter |
+| [`delivery`](delivery) | Continuous delivery: from commit to user | `make check`, then the pipeline: start the rehearsal of chapter "cloud", then `sh pipeline/begin.sh` and `git push`, as in the chapter |
+| [`operations`](operations) | Operations: running and watching | `make check`, then `sh rehearsal/begin.sh`, and `sh operations/fetch.sh night` and `bin/aimee-alarm`, as in the chapter |
+| [`one-weekend`](one-weekend) | One idea, one weekend | `go test .`, `go run .` and then <http://127.0.0.1:8085>; with a server and Podman: `sh deliver.sh` |
 
 ## Test them
 

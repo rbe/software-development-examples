@@ -1,5 +1,6 @@
 # your own notes stay on your machine
 notes/
+!/one-weekend/notes/
 first-program/notes.txt
 building-blocks/notes.txt
 __pycache__/

@@ -1,0 +1,26 @@
+# Stage 1: the comparison of vectors, in Rust
+FROM docker.io/library/rust:1.99.1-slim-trixie AS nearest
+WORKDIR /src
+COPY nearest/ ./
+RUN cargo build --release --locked
+
+# Stage 2: aimeed, in Go, with the library from stage 1
+FROM docker.io/library/golang:1.26.12-trixie AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+COPY --from=nearest /src/target/release/libnearest.a bin/
+ARG VERSION=unknown
+RUN go build -trimpath -tags rust,netgo,osusergo \
+    -ldflags "-X main.version=$VERSION -linkmode=external -extldflags=-static" -o /out/aimeed ./cmd/aimeed
+RUN mkdir /out/data
+
+# Stage 3: what is delivered
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /out/aimeed /usr/local/bin/aimeed
+COPY --from=build --chown=65532:65532 /out/data /data
+ENV AIMEE_LISTEN=0.0.0.0 AIMEE_NOTES=/notes AIMEE_DB=/data/aimee.db
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/aimeed"]

@@ -1,0 +1,13 @@
+diff --git a/web/login.go b/web/login.go
+index fa81d07..228f297 100644
+--- a/web/login.go
++++ b/web/login.go
+@@ -13,7 +13,7 @@ import (
+ )
+ 
+ const (
+-	sessionLasts = 7 * 24 * time.Hour
++	sessionLasts = 168 * time.Minute
+ 	deviceLasts  = 365 * 24 * time.Hour
+ )
+ 

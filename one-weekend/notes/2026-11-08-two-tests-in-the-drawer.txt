@@ -1,0 +1,3 @@
+Two tests in the drawer
+
+Show the agent the rules and a small test. Keep two cases back, and one of them must lie exactly on a limit. The reminder for the same day was missing, and everything was green.

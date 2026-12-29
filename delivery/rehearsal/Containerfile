@@ -1,0 +1,17 @@
+# A server for practice: Ubuntu with SSH, as you would rent it. The packages of prepare.sh are here already,
+# so that not every new server has to load them.
+FROM docker.io/library/ubuntu:26.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends aardvark-dns ca-certificates curl netavark nftables openssh-server \
+    passt podman podman-compose procps uidmap \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /run/sshd /root/.ssh \
+ && rm -f /etc/ssh/ssh_host_*_key* # each new server makes its own
+# A container without root has only 65,536 numbers for users. aimee gets nearly all of them for its own containers.
+RUN echo aimee:1:1000 | tee /etc/subuid > /etc/subgid \
+ && echo aimee:1002:64534 | tee -a /etc/subuid >> /etc/subgid
+# There is no systemd in here to look after control groups.
+RUN printf '[engine]\ncgroup_manager = "cgroupfs"\nevents_logger = "file"\n' > /etc/containers/containers.conf
+COPY start.sh /start.sh
+EXPOSE 22 80 443
+CMD ["sh", "/start.sh"]

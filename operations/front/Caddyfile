@@ -1,0 +1,10 @@
+{
+	# Empty on a real server. The rehearsal names its own authority here.
+	import practice/*.caddy
+}
+
+{$AIMEE_NAME} {
+	reverse_proxy aimee:8080 {
+		lb_try_duration 30s # while a new version starts, visitors wait
+	}
+}

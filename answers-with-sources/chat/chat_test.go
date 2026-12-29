@@ -44,7 +44,7 @@ func TestAnswer(t *testing.T) {
 	if last.URL.Path != "/v1/chat/completions" || last.Header.Get("Authorization") != "Bearer practice key" {
 		t.Errorf("%s %v", last.URL, last.Header)
 	}
-	for _, part := range []string{`"model":"small"`, `"role":"system"`, `Note 1: Key\nDate: 2026-08-02\nIt is with Vera.\n\nQuestion: Who has the key?`, `"max_completion_tokens":200`} {
+	for _, part := range []string{`"model":"small"`, `"role":"system"`, `Note 1: Key\nDate: 2026-08-02\nIt is with Vera.\n\nQuestion: Who has the key?`, `"max_tokens":200`} {
 		if !strings.Contains(*sent, part) {
 			t.Errorf("%s is missing in %s", part, *sent)
 		}

@@ -1,0 +1,37 @@
+# Private: your own notes, and the copy for trying things out
+/notes/
+/practice/
+/imported/
+.aimee-sync/
+*.db
+*.db-shm
+*.db-wal
+
+# Keys and passwords
+.env
+*.key
+/secrets/
+*.locked
+*.opened
+*.cookies
+cookies.txt
+
+# Made by programs, and made again at any time
+__pycache__/
+*.exe
+*.test
+*.pem
+/bin/
+/splitter/target/
+/nearest/target/
+/models/
+/big/
+/venv/
+
+# Practice: messages of the assistant that were not sent
+/outbox.txt
+/escaped.txt
+
+# Practice: certificates of the rehearsal
+/front/practice/
+/rehearsal/root.crt

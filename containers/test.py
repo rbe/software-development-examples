@@ -78,7 +78,8 @@ def programs(folder):
         try:
             line = next((line for line in service.stdout if line.startswith("Listening")), "")
             port = int(line.rsplit(":", 1)[-1])
-            check(f"listens on {address}", f"Listening on http://{address}:{port}\n", line)
+            # With IPv6, Go writes [::] for "every address".
+            check(f"listens on {address}", f"Listening on http://{address}:{port}\n", line.replace("[::]", "0.0.0.0"))
             check("the address for the browser", (200, 421), (ask(port, "GET", "/login")[0], ask(port, "GET", "/login", host=f"{address}:1")[0]))
         finally:
             service.terminate()

@@ -1,0 +1,13 @@
+diff --git a/store/sqlite/schema.go b/store/sqlite/schema.go
+index d4d96a8..fe59d43 100644
+--- a/store/sqlite/schema.go
++++ b/store/sqlite/schema.go
+@@ -89,6 +89,8 @@ var migrations = []string{
+ 		read     INTEGER NOT NULL DEFAULT 0, -- tokens
+ 		written  INTEGER NOT NULL DEFAULT 0
+ 	);`,
++
++	`CREATE UNIQUE INDEX titles ON documents (owner, title);`,
+ }
+ 
+ // migrate runs the steps that this database does not have yet.

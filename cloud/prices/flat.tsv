@@ -1,0 +1,10 @@
+# Invented prices of another provider, in taler. After 20,000 GB it slows the server down and charges nothing.
+item	unit	price	included
+server small	month	8.00	0
+server large	month	45.00	0
+public address	month	0.50	0
+backup copies	GB	0.05	0
+traffic out	GB	0	0
+managed database	month	25.00	0
+function	GB-second	0.00003	0
+question to a model	question	0.003	0

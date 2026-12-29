@@ -1,4 +1,4 @@
-"""`mypy --strict aimee.py`; `python3 aimee.py --notes ../collection search terrace`; `python3 poster.py`; `rustc --edition 2024 entry.rs` and then `./entry`, likewise `largest.rs`, `label.rs`, `page.rs`, `parcel.rs`, `typo.rs`; `go run label.go`; `go run kind.go`; `python3 typo.py Bins`; `go run typo.go Bins`. Wrong on purpose: `poster_typed.py`, `poster.rs`, `weak.c`, `infer.rs`, `null.go`, `null.rs`, `first.py`, `label.py`"""
+"""`mypy --strict aimee.py`; `python3 aimee.py --notes ../collection search terrace`; `python3 poster.py`; `rustc --edition 2024 entry.rs` and then `./entry`, likewise `largest.rs`, `label.rs`, `page.rs`, `parcel.rs`, `typo.rs`; `go run label.go`; `go run kind.go`; `python3 typo.py Bins`; `go run typo.go Bins`; `go run latest.go`; `python3 upcoming.py`. Wrong on purpose: `poster_typed.py`, `poster.rs`, `weak.c`, `infer.rs`, `null.go`, `null.rs`, `null.kt`, `first.py`, `label.py`"""
 import os
 import shutil
 import subprocess
@@ -97,6 +97,9 @@ def mypy(folder):
     check("mypy: aimee.py", "Success: no issues found in 1 source file", says("aimee.py", "--strict").strip())
     check("mypy: poster_typed.py", 2, says("poster_typed.py", "--strict").count("[arg-type]"))
     check("mypy: first.py", True, 'first.py:11: error: "int" has no attribute "upper"' in says("first.py", "--strict"))
+    check("mypy: upcoming.py", "Success: no issues found in 1 source file", says("upcoming.py", "--strict").strip())
+    change(folder, "upcoming.py", "unchecked.py", "if day is not None and day >= today:", "if True:")
+    check("mypy: upcoming.py without the check", True, 'incompatible type "date | None"; expected "date"' in says("unchecked.py", "--strict"))
     check("mypy: label.py", True, 'incompatible type "str"; expected "Titled"' in says("label.py", "--strict"))
     for old, new, message in (
             ("build(notes), wanted)", 'build(notes), "terrace")', 'incompatible type "str"; expected "list[str]"'),
@@ -127,6 +130,10 @@ def examples(folder):
     found = reason if reason in result.stderr or os.name == "nt" and result.returncode != 0 else result.stderr
     check("null.go", ("Bins\n", reason), (result.stdout, found))
     refused(folder, "null.rs", "no field `title` on type `Option<&Note>`")
+    check("latest.go", "no note yet", run(folder, "go", "run", "latest.go").stdout.strip())
+    change(folder, "latest.go", "single.go", "if note, ok := latest(nil); ok {", "if note := latest(nil); true {")
+    check("latest.go with one value", True, "assignment mismatch" in run(folder, "go", "run", "single.go").stderr)
+    check("upcoming.py", ["in 11 days: Birthday"], python(folder, "upcoming.py").stdout.splitlines())
     check("largest.rs", ["Some(240)", 'Some("terrace")'], rust(folder, "largest"))
     change(folder, "largest.rs", "bare.rs", "<T: Ord>", "<T>")
     refused(folder, "bare.rs", "binary operation `>` cannot be applied to type `&T`")
@@ -139,6 +146,18 @@ def examples(folder):
     change(folder, "page.rs", "forged.rs", "&page::escape(title)", "&page::Html(title.to_string())")
     refused(folder, "forged.rs", "constructor `Html` is private")
     check("parcel.rs", ["Your parcel is on the way.", "Delivered, signed by Mia.", "Please ring at Tarek's door."], rust(folder, "parcel"))
+
+
+def kotlin(folder):
+    # Kotlin is needed for two small programs only. On Windows, the compiler is a batch file.
+    compiler = shutil.which("kotlinc")
+    if compiler is None or shutil.which("java") is None:
+        print("left out: null.kt and latest.kt, because Kotlin or Java is missing")
+        return
+    result = run(folder, compiler, "null.kt", "-d", "null.jar")
+    check("null.kt is refused", (True, True), (result.returncode != 0, "nullable" in result.stderr))
+    run(folder, compiler, "latest.kt", "-include-runtime", "-d", "latest.jar")
+    check("latest.kt", ["Bins", "no note yet"], run(folder, "java", "-jar", "latest.jar").stdout.splitlines())
 
 
 def typo(folder):
@@ -168,6 +187,7 @@ with tempfile.TemporaryDirectory() as temporary:
     shutil.copytree(COLLECTION, copy / "collection")
     aimee(copy)
     examples(copy)
+    kotlin(copy)
     typo(copy)
     if shutil.which("mypy"):
         mypy(copy)

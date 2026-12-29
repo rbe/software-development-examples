@@ -1,0 +1,10 @@
+FROM docker.io/library/golang:1.26.12-trixie AS build
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -o /bread .
+
+FROM scratch
+COPY --from=build /bread /bread
+USER 65532:65532
+ENV BREAD_LISTEN=0.0.0.0:8085
+ENTRYPOINT ["/bread"]

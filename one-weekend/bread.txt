@@ -1,0 +1,6 @@
+720 Feed the starter
+300 Mix the dough
+840 Shape the loaves, into the refrigerator
+45 Heat the oven
+50 Loaves into the oven
+60 Take the loaves out, let them cool

@@ -18,6 +18,6 @@ This is no legal advice. Whoever keeps the notes of other people for an office o
 
 So a deleted note is gone from everywhere after 30 days, if the nightly job runs. The alarm says if it does not.
 
-Once in three months, look for the oldest: `ls -tr backups logs | head`. If something is older than this table allows, the table is a wish.
+Once in three months, look at `ls backups logs`: the oldest file is at the top of each list. If something is older than this table allows, the table is a wish.
 
 Not reached: copies that somebody made by hand, other devices with `aimee-sync` until their next exchange, and a rented model, whose provider has periods of its own.

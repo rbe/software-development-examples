@@ -138,6 +138,9 @@ def fence(folder):
     if shutil.which("bwrap") is None or run(folder, "bwrap", "--ro-bind", "/", "/", "--unshare-all", "--proc", "/proc", "true").returncode:
         print("Left out: the fence. bubblewrap is missing or does not work here.")
         return
+    if not Path("/usr/bin/go").exists():
+        print("Left out: the fence. Inside, only /usr/bin is searched for programs, and Go is not there.")
+        return
     home = folder.parent / "home"
     home.mkdir()
     (home / "private.txt").write_text("private", encoding="utf-8")

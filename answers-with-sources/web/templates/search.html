@@ -1,0 +1,42 @@
+{{template "top" .}}
+{{template "menu" .}}
+<main>
+  <h1>Aimee</h1>
+  <form id="search" action="/" role="search">
+    <label for="q">Search your notes</label>
+    <input id="q" name="q" type="search" value="{{.Query}}" aria-describedby="hint message">
+    <label for="by">Search by</label>
+    <select id="by" name="by">
+      {{if .Meaning}}
+      <option value="both"{{if eq .By "both"}} selected{{end}}>words and meaning</option>
+      <option value="meaning"{{if eq .By "meaning"}} selected{{end}}>meaning</option>
+      {{end}}
+      <option value="best"{{if eq .By "best"}} selected{{end}}>exact words, the best hits first</option>
+      <option value="newest"{{if eq .By "newest"}} selected{{end}}>exact words, the newest notes first</option>
+    </select>
+    <button>Search</button>
+    <p id="hint">For exact words, for example: terrace and not winter, since:2026-05{{if .Meaning}}. Otherwise: a whole question{{end}}</p>
+  </form>
+  {{if .Ask}}
+  <p><a href="/question">Ask a question</a> and get an answer in one sentence.</p>
+  {{end}}
+  <p id="message" role="status">{{.Message}}</p>
+  <ol id="hits">
+    {{range .Hits}}
+    <li><a href="/note/{{.Source}}">{{.Title}}</a><p>{{.Excerpt}}</p></li>
+    {{end}}
+  </ol>
+  {{if .Undo}}
+  <form action="/undo" method="post">
+    <button>Bring back: {{.Undo}}</button>
+  </form>
+  {{end}}
+  {{if .Other}}
+  <form action="/login/other" method="post">
+    <button>Connect my account at {{.Other}}</button>
+  </form>
+  {{end}}
+</main>
+<script src="/static/search.js"></script>
+</body>
+</html>

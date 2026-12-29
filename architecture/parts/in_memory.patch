@@ -1,0 +1,44 @@
+--- a/cmd/aimeed/main.go
++++ b/cmd/aimeed/main.go
+@@ -24,2 +24,3 @@
+ 	"example.org/aimee/reader"
++	"example.org/aimee/store/memory"
+ 	"example.org/aimee/store/sqlite"
+@@ -111,3 +112,3 @@
+ 
+-	notes, err := sqlite.Open(database, time.Now)
++	users, err := sqlite.Open(database, time.Now)
+ 	if err != nil {
+@@ -115,3 +116,4 @@
+ 	}
+-	defer notes.Close()
++	defer users.Close()
++	notes := memory.New()
+ 	aimee := core.New(ways(notes), notes, time.Now)
+@@ -128,13 +130,2 @@
+ 
+-	// Files may have gone while the service was not running.
+-	known, err := notes.Files()
+-	if err != nil {
+-		return err
+-	}
+-	for _, name := range known {
+-		if _, exists := state[name]; !exists {
+-			forget(name)
+-			fmt.Println("deleted:", name)
+-		}
+-	}
+ 	start := time.Now()
+@@ -142,10 +133,6 @@
+ 	took := time.Since(start).Milliseconds()
+-	number, err := notes.Len()
+-	if err != nil {
+-		return err
+-	}
+-	fmt.Printf("Stored in %s: %d notes, after %d ms\n", database, number, took)
++	fmt.Printf("Kept in memory: %d files, after %d ms\n", len(state), took)
+ 
+ 	address := strings.TrimSuffix(setting("AIMEE_ADDRESS", "http://"+listener.Addr().String()), "/")
+-	pages, err := web.New(aimee, notes, address, other(address))
++	pages, err := web.New(aimee, users, address, other(address))
+ 	if err != nil {

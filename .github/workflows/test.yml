@@ -27,7 +27,7 @@ jobs:
       # Rust is already installed on these machines
       - run: rustup update stable --no-self-update
       - run: python -m pip install pytest mypy
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends swi-prolog-nox racket bubblewrap
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends swi-prolog-nox racket elixir bubblewrap
         if: runner.os == 'Linux'
       # Ubuntu lets no normal program build a fence of its own, which the chapter on agents needs
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

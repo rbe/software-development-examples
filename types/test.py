@@ -1,4 +1,4 @@
-"""`mypy --strict aimee.py`; `python3 aimee.py --notes ../collection search terrace`; `python3 poster.py`; `rustc --edition 2024 entry.rs` and then `./entry`, likewise `largest.rs`, `label.rs`, `page.rs`, `parcel.rs`, `typo.rs`; `go run label.go`; `go run kind.go`; `python3 typo.py Bins`; `go run typo.go Bins`; `go run latest.go`; `python3 upcoming.py`. Wrong on purpose: `poster_typed.py`, `poster.rs`, `weak.c`, `infer.rs`, `null.go`, `null.rs`, `null.kt`, `first.py`, `label.py`"""
+"""`mypy --strict aimee.py`; `python3 aimee.py --notes ../collection search terrace`; `python3 poster.py`; `rustc --edition 2024 entry.rs` and then `./entry`, likewise `largest.rs`, `label.rs`, `page.rs`, `parcel.rs`, `typo.rs`; `go run label.go`; `go run kind.go`; `python3 typo.py Bins`; `go run typo.go Bins`; `go run latest.go`; `python3 upcoming.py`; `cc maybe.c -o maybe` and then `./maybe`. Wrong on purpose: `poster_typed.py`, `poster.rs`, `weak.c`, `infer.rs`, `null.go`, `null.rs`, `null.kt`, `first.py`, `label.py`"""
 import os
 import shutil
 import subprocess
@@ -117,6 +117,8 @@ def examples(folder):
     refused(folder, "poster.rs", "arguments to this function are incorrect", "swap these arguments")
     subprocess.run(["cc", "weak.c", "-o", "weak"], cwd=folder, check=True, capture_output=True)
     check("weak.c", ["35", "5"], run(folder, str(folder / "weak")).stdout.splitlines())
+    subprocess.run(["cc", "maybe.c", "-o", "maybe"], cwd=folder, check=True, capture_output=True)
+    check("maybe.c", ["Ladder", "no note yet"], run(folder, str(folder / "maybe")).stdout.splitlines())
     check("35 + 1 in Python", True, "can only concatenate str" in python(folder, "-c", 'print("35" + 1)').stderr)
     refused(folder, "infer.rs", "expected `&str`, found integer")
     check("entry.rs", ["2026-08-30: Bins", "document: Lease"], rust(folder, "entry"))

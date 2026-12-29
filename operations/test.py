@@ -48,6 +48,13 @@ def programs(folder):
     pipeline = (folder / ".gitea/workflows/deliver.yaml").read_text(encoding="utf-8")
     check("the pipeline calls only what works by hand", ["make check", "sh delivery/image.sh", "sh delivery/deliver.sh"], re.findall(r"run: (.+)", pipeline))
     check("an action is named by its commit", [], re.findall(r"uses: (?!\S+@[0-9a-f]{40} ).+", pipeline))
+    check("passes.go", "pass 256 - the check is skipped\npass 512 - the check is skipped\n",
+          run(folder, "go", "run", "parts/failures/passes.go").stdout)
+    check("bias.rs", 0, run(folder, "rustc", "--edition", "2024", "parts/failures/bias.rs").returncode)
+    check("bias", "20000: as gives 20000, checked Some(20000)\n40000: as gives 32767, checked None\n", run(folder, "./bias").stdout)
+    check("tenth.py", ["0.0034", "0.0275", "0.0687", "0.3433"],
+          re.findall(r"0\.\d+", run(folder, sys.executable, "parts/failures/tenth.py").stdout))
+    (folder / "bias").unlink(missing_ok=True)
     check("make", 0, run(folder, "make").returncode)
     tests = run(folder, "make", "test")
     last = (tests.stdout.splitlines() or [""])[-1]

@@ -1,0 +1,3 @@
+Time in a container
+
+A container knows no time zone and lives in UTC. A note at half past midnight got the date of yesterday. Say the zone, and try it in the container, because at my desk it always works.

@@ -134,6 +134,16 @@ def others(folder):
     check("too many open files", True, int(crowd[0]) > 0)
 
 
+def let_it_crash(folder):
+    if shutil.which("elixir") is None:
+        print("Left out: desk.exs. Elixir is missing.")
+        return
+    result = run(folder, "elixir", "desk.exs")
+    check("the desk starts again with 0", (0, ["taken: 2", "taken: 3"]),
+          (result.returncode, [line for line in result.stdout.splitlines() if line.startswith("taken")]))
+    check("and its end is reported", True, "ArithmeticError" in result.stdout + result.stderr)
+
+
 if sys.platform != "linux":
     print("This test uses signals, limits and messages as they are on Linux.")
     sys.exit(77)
@@ -157,5 +167,6 @@ with tempfile.TemporaryDirectory() as temporary:
     races(folder)
     lost(folder)
     others(folder)
+    let_it_crash(folder)
 print("Failed:", ", ".join(failures) if failures else "nothing")
 sys.exit(1 if failures else 0)

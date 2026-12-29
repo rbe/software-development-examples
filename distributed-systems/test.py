@@ -1,4 +1,4 @@
-"""`make`, then `make test` and `make race`; in two terminals, with the settings from the chapter: `bin/aimee-sync serve` and `bin/aimee-sync once http://127.0.0.1:8070`; the small programs: `python3 trials/jobs.py`, `python3 trials/line.py 8071 127.0.0.1:8070 answer`, `rustc --edition 2024 clients/deliver.rs`, `python3 clients/peek.py NAME`"""
+"""`make`, then `make test` and `make race`; in two terminals, with the settings from the chapter: `bin/aimee-sync serve` and `bin/aimee-sync once http://127.0.0.1:8070`; the small programs: `python3 trials/jobs.py`, `python3 trials/kept.py`, `python3 trials/line.py 8071 127.0.0.1:8070 answer`, `rustc --edition 2024 clients/deliver.rs`, `python3 clients/peek.py NAME`"""
 import json
 import os
 import shutil
@@ -223,6 +223,8 @@ with tempfile.TemporaryDirectory() as temporary:
     clocks(folder)
     check("jobs.py", " 0 s: organ.txt, and the worker dies\n 5 s: piano.txt\n10 s: nothing to do\n31 s: organ.txt\n3 printed, 2 stored\n",
           run(folder, sys.executable, "trials/jobs.py").stdout)
+    check("kept.py", "at first: ['bellows.txt'] ['bellows.txt'] 81eee985\nchanged:  [] [] 55b49553\n"
+          "new note: [] ['spring.txt'] 4fc2c85e\nkept:     1 and 3\n", run(folder, sys.executable, "trials/kept.py").stdout)
     faults(folder)
 print("Failed:", ", ".join(failures) if failures else "nothing")
 sys.exit(1 if failures else 0)

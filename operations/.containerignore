@@ -1,0 +1,22 @@
+# Nothing goes into the build except what is named here. Docker wants this file as .dockerignore.
+*
+!go.mod
+!go.sum
+!api
+!chat
+!cmd/aimeed
+!core
+!document
+!feature
+!login
+!meaning
+!measure
+!nearest
+!query
+!reader
+!secret
+!store
+!trace
+!watch
+!web
+nearest/target

@@ -1,0 +1,32 @@
+diff --git a/cmd/aimeed/copy.go b/cmd/aimeed/copy.go
+index 3ac0803..dd0a291 100644
+--- a/cmd/aimeed/copy.go
++++ b/cmd/aimeed/copy.go
+@@ -6,6 +6,7 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"os"
++	"path/filepath"
+ 	"strings"
+ 	"time"
+ 
+@@ -13,18 +14,16 @@ import (
+ )
+ 
+ // copyTo is "aimeed copy". It writes a whole and consistent copy of the database, while aimeed goes on working.
+-// The file in between is in the temporary folder, which is empty again with the next start of a container.
+ func copyTo(out io.Writer, database string) error {
+ 	notes, err := sqlite.Open(database, time.Now)
+ 	if err != nil {
+ 		return err
+ 	}
+ 	defer notes.Close()
+-	file, err := os.CreateTemp("", "aimee-*.db")
++	file, err := os.CreateTemp(filepath.Dir(database), "copy-*.db") // /tmp may be too small
+ 	if err != nil {
+ 		return err
+ 	}
+-	defer os.Remove(file.Name())
+ 	defer file.Close()
+ 	if err := notes.CopyTo(file.Name()); err != nil {
+ 		return err

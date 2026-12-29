@@ -1,0 +1,5 @@
+runner:
+  file: .runner
+  node_download: false # Ubuntu has one
+  envs:
+    CURL_CA_BUNDLE: /root.crt # believe the practice authority of the rehearsal

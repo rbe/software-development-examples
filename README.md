@@ -48,6 +48,7 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`containers`](containers) | Containers: it runs the same everywhere | `make`, then `make test`; with Podman, a copy of `env.example` as `.env` and the two models in `models/`: `podman compose build`, `podman compose run --rm aimee user marit`, `podman compose up -d` |
 | [`cloud`](cloud) | Understanding the cloud | `make`, then `make test`; with Podman, the rehearsal: `podman build -t localhost/aimee .`, `ssh-keygen -t ed25519 -f ~/.ssh/aimee`, `podman compose -f rehearsal/compose.yaml build`, `sh rehearsal/begin.sh`, then as in the chapter |
 | [`delivery`](delivery) | Continuous delivery: from commit to user | `make check`, then the pipeline: start the rehearsal of chapter "cloud", then `sh pipeline/begin.sh` and `git push`, as in the chapter |
+| [`operations`](operations) | Operations: running and watching | `make check`, then `sh rehearsal/begin.sh`, and `sh operations/fetch.sh night` and `bin/aimee-alarm`, as in the chapter |
 
 ## Test them
 

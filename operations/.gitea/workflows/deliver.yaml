@@ -1,0 +1,20 @@
+name: deliver
+on: push
+permissions:
+  contents: read
+jobs:
+  deliver:
+    runs-on: aimee
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test
+        run: make check
+      - name: Build and try the image
+        run: sh delivery/image.sh
+      - name: Deliver
+        if: github.ref == 'refs/heads/main'
+        run: sh delivery/deliver.sh
+        env:
+          AIMEE_NAME: ${{ vars.AIMEE_NAME }}
+          DELIVERY_KEY: ${{ secrets.DELIVERY_KEY }}

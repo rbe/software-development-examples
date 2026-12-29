@@ -1,0 +1,33 @@
+# A Git server with a pipeline on your own computer, for practice. Start it with: sh pipeline/begin.sh
+name: pipeline
+
+services:
+  git:
+    image: docker.io/gitea/gitea:29.0.0-rootless
+    environment:
+      GITEA__server__ROOT_URL: http://127.0.0.1:3000/
+      GITEA__security__INSTALL_LOCK: "true" # no installation page
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__repository__ENABLE_PUSH_CREATE_USER: "true" # the first push makes the repository
+      GITEA__repository__DEFAULT_PUSH_CREATE_PRIVATE: "true"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: ["git:/var/lib/gitea", "settings:/etc/gitea"]
+    networks: [rehearsal_internet]
+
+  runner: # does the work
+    build: {context: ., dockerfile: Containerfile}
+    image: localhost/aimee-runner
+    privileged: true # containers in a container. Only with Podman as a normal user
+    environment: {RUNNER_TOKEN: "${RUNNER_TOKEN:-}"}
+    volumes: ["work:/home/runner", "../rehearsal/root.crt:/root.crt:ro"]
+    tmpfs: [/tmp]
+    networks: [rehearsal_internet]
+
+networks:
+  rehearsal_internet: # rehearsal/begin.sh has made it
+    external: true
+
+volumes:
+  git:
+  settings:
+  work:

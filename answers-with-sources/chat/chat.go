@@ -77,8 +77,8 @@ func (s *Service) complete(ctx context.Context, rules, text, form string, result
 		"messages": []message{{"system", rules}, {"user", text}},
 		"response_format": object{"type": "json_schema", "json_schema": object{
 			"name": "answer", "strict": true, "schema": json.RawMessage(form)}},
-		"max_completion_tokens": maxTokens,
-		"temperature":           0,
+		"max_tokens":  maxTokens,
+		"temperature": 0,
 	})
 	if err != nil {
 		return core.Cost{}, err

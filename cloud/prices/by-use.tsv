@@ -1,0 +1,10 @@
+# Invented prices, in taler. No provider charges them. State of a real list: write its date and address here.
+item	unit	price	included
+server small	month	5.00	0
+server large	month	40.00	0
+public address	month	1.00	0
+backup copies	GB	0.08	0
+traffic out	GB	0.08	100
+managed database	month	18.00	0
+function	GB-second	0.00002	100000
+question to a model	question	0.002	0

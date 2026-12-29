@@ -2,5 +2,5 @@
   "model": "local",
   "messages": [{"role": "user", "content": "Where is our main water valve?"}],
   "temperature": 0,
-  "max_completion_tokens": 60
+  "max_tokens": 60
 }

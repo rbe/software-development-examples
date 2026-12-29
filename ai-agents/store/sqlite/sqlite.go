@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -36,7 +37,7 @@ func Open(path string, clock func() time.Time) (*Store, error) {
 	}
 	// These settings hold for every connection that db opens.
 	settings := url.Values{
-		"_pragma": {"foreign_keys(1)", "busy_timeout(5000)", "journal_mode(WAL)"},
+		"_pragma": {"foreign_keys(1)", "busy_timeout(5000)", "journal_mode(WAL)", "secure_delete(1)"},
 		"_txlock": {"immediate"}, // a transaction takes the lock for writing at its start
 	}
 	name := (&url.URL{Path: filepath.ToSlash(path)}).EscapedPath()
@@ -90,6 +91,7 @@ func (s *Store) Insert(owner core.Owner, d *document.Document) error {
 
 // insert writes the document and its words in one transaction, so that no search sees half of it.
 func (s *Store) insert(statement string, owner core.Owner, d *document.Document) error {
+	defer s.wipe()
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -106,8 +108,11 @@ func (s *Store) insert(statement string, owner core.Owner, d *document.Document)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec("DELETE FROM words WHERE document_id = ?", id); err != nil {
-		return err
+	// What was calculated from the old text goes with it.
+	for _, table := range []string{"words", "vectors"} {
+		if _, err := tx.Exec("DELETE FROM "+table+" WHERE document_id = ?", id); err != nil {
+			return err
+		}
 	}
 	insert, err := tx.Prepare("INSERT INTO words (word, document_id, count) VALUES (?, ?, ?)")
 	if err != nil {
@@ -124,12 +129,14 @@ func (s *Store) insert(statement string, owner core.Owner, d *document.Document)
 
 // Delete removes a document, and its words with it.
 func (s *Store) Delete(owner core.Owner, name string) error {
+	defer s.wipe()
 	_, err := s.db.Exec("DELETE FROM documents WHERE owner = ? AND name = ?", owner, name)
 	return err
 }
 
 // Remove keeps the contract of core.Remover.
 func (s *Store) Remove(owner core.Owner, name string) (core.Note, error) {
+	defer s.wipe()
 	note := core.Note{Name: name}
 	err := s.db.QueryRow(`DELETE FROM documents WHERE owner = ? AND name = ? AND origin = 'network'
 		RETURNING title, text`, owner, name).Scan(&note.Title, &note.Text)
@@ -142,9 +149,19 @@ func (s *Store) Remove(owner core.Owner, name string) (core.Note, error) {
 	return core.Note{}, core.ErrHasFile
 }
 
+// wipe empties the log of changes beside the database, because it still has the old pages. While
+// somebody else reads, SQLite cannot empty it. Then the next change does, or the end of the program.
+func (s *Store) wipe() {
+	var busy, pages, moved int
+	if err := s.db.QueryRow("PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &pages, &moved); err != nil {
+		log.Println("The log of changes is not empty:", err)
+	}
+}
+
 // GiveFolder says to whom the folder of notes belongs. Notes from the time before there were owners
 // go to the same person. Notes that somebody else once had from the folder go away.
 func (s *Store) GiveFolder(owner core.Owner) error {
+	defer s.wipe()
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err

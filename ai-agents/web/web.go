@@ -68,6 +68,11 @@ func New(aimee *core.Aimee, users Users, address string, other *Other) (http.Han
 	mux.Handle("GET /new", s.members(s.newNote, toLogin))
 	mux.Handle("POST /new", s.members(s.add, toLogin))
 
+	if aimee.CanAnswer() {
+		mux.Handle("GET /question", s.members(s.question, toLogin))
+		mux.Handle("POST /question", s.members(s.reply, toLogin))
+	}
+
 	programs := api.New(aimee)
 	answer := s.members(func(w http.ResponseWriter, r *http.Request, user login.User) {
 		programs.ServeHTTP(w, api.For(r, core.Owner(user.ID)))
@@ -75,6 +80,7 @@ func New(aimee *core.Aimee, users Users, address string, other *Other) (http.Han
 	mux.Handle("/search", answer)
 	mux.Handle("/notes", answer)
 	mux.Handle("/notes/", answer)
+	mux.Handle("/ask", answer)
 	return s.guard(http.NewCrossOriginProtection().Handler(mux)), nil
 }
 

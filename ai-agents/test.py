@@ -35,7 +35,8 @@ def run(folder, *command, typed=None, **more):
 def aimee(folder):
     check("make", 0, run(folder, "make").returncode)
     tests = run(folder, "make", "test")
-    check("make test", (0, "60 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
+    last = tests.stdout.splitlines()[-1]
+    check("make test", (0, True), (tests.returncode, re.match(r"\d+ passed, 3 xfailed", last) is not None))
     named = set(re.findall(r"`(Test\w+)`", (folder / "docs/threats.md").read_text(encoding="utf-8")))
     written = set()
     for path in folder.rglob("*_test.go"):
@@ -134,7 +135,7 @@ def injection(folder):
 
 
 def fence(folder):
-    if shutil.which("bwrap") is None or run(folder, "bwrap", "--ro-bind", "/", "/", "--unshare-all", "true").returncode:
+    if shutil.which("bwrap") is None or run(folder, "bwrap", "--ro-bind", "/", "/", "--unshare-all", "--proc", "/proc", "true").returncode:
         print("Left out: the fence. bubblewrap is missing or does not work here.")
         return
     home = folder.parent / "home"

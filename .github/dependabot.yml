@@ -1,0 +1,12 @@
+# The chapter "Libraries, legacy code and open source" compares libraries, and one of them brings old
+# modules with known holes. They are intended, so Dependabot leaves this folder alone.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /other-peoples-code/choice/*
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: "*"

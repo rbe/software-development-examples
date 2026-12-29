@@ -1,0 +1,25 @@
+[Unit]
+Description=Aimee keeps notes and answers queries
+
+[Service]
+ExecStart=/usr/local/bin/aimeed
+Environment=AIMEE_NOTES=/srv/aimee
+Environment=AIMEE_DB=/var/lib/aimee/aimee.db
+StateDirectory=aimee
+StateDirectoryMode=0700
+User=aimee
+# To whom the folder of notes belongs, if there is more than one user:
+# Environment=AIMEE_OWNER=noor
+# A secret as a file that only this service can read:
+# LoadCredential=oidc:/etc/aimee/oidc
+# Environment=AIMEE_OIDC_SECRET_FILE=%d/oidc
+# The service from embed/, for the search by meaning:
+# Environment=AIMEE_EMBED=http://127.0.0.1:8060
+# The language model, for answers to questions. A rented one also needs a key, and its addresses in fence.conf:
+# Environment=AIMEE_CHAT=http://127.0.0.1:8090/v1
+# LoadCredential=chat:/etc/aimee/chat
+# Environment=AIMEE_CHAT_KEY_FILE=%d/chat
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

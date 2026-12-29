@@ -1,6 +1,6 @@
 # Aimee
 
-Stores notes and finds them again. It needs Python 3, Go 1.26.7 or newer and make. With Rust 1.85 or newer and Cargo it is faster. The tests need Rust, pytest and the folder `collection`.
+Stores notes and finds them again. It needs Python 3, Go 1.26.7 or newer and make. With Rust 1.85 or newer, Cargo and a C compiler it is faster. The tests need Rust, pytest and the folder `collection`.
 
     make            build everything into bin/
     make test       build and run all tests
@@ -19,7 +19,7 @@ Files from other programs (`.md`, `.csv`, `.ics`, `.pdf`) become notes, and no n
 
 The first PDF file takes some seconds, because the library for it is translated into machine code at every start. It gets 256 MiB of memory, one minute, and no access to the disk. A scan has no text, and a file with a password is refused.
 
-Without Rust, `make bin/aimee-query bin/aimee-import bin/aimeed` is enough: Aimee then splits its texts in Python.
+Without Rust or a C compiler, build the programs with the commands for Go at the end of this page: Aimee then splits its texts in Python and compares vectors in Go.
 
 `bin/aimeed` keeps the notes in a database, follows the folder of notes while it runs, and shows them in the browser, until Ctrl and C. Make a user first, then open http://127.0.0.1:8080:
 
@@ -60,6 +60,49 @@ Keep secrets out of the environment where you can: `AIMEE_OIDC_SECRET_FILE` and 
 `docs/threats.md` says what Aimee withstands, with a test for each point, and what it does not. `SECURITY.md` says where to report a hole. The database is readable for its own account only, but it is not encrypted: encrypt the disk and the copies.
 
 `deploy/aimeed.service` runs it as a service under systemd, and `deploy/fence.conf` takes away the rights that it does not need. The fence allows connections on this computer only, so a login through another service also needs `IPAddressAllow=` with the addresses of that service.
+
+## Search by meaning
+
+Without a model, Aimee searches for words. With one, it also finds a note that says the same in other words. The model runs on this computer, and needs Python, about 1 GB of memory, and `llama-server` from llama.cpp:
+
+    python3 embed/fetch.py models/granite-278m.gguf
+    llama-server -m models/granite-278m.gguf --alias granite-278m --embedding --port 8091
+    python3 embed/service.py
+    AIMEE_EMBED=http://127.0.0.1:8060 bin/aimeed
+
+Each of the last three needs a terminal of its own. The interface then knows more ways to search: `by=meaning`, and `by=both` for words and meaning, which is the first choice on the search page. `by=words` finds the notes with any of the words and needs no model. While the model does not answer, `meaning` and `both` get the status 503, and the others work as before. New and changed notes get their vectors a moment later. If the name of the model (`--alias`) changes, all vectors are made again.
+
+`python3 clients/evaluate.py collection/questions.tsv` measures how good each way is. It needs `AIMEE_SESSION`, as `ask.py` does.
+
+| Variable | Meaning | If it is missing |
+|---|---|---|
+| `AIMEE_EMBED` | for `aimeed`: the address of `embed/service.py` | Aimee knows only words |
+| `AIMEE_MODEL` | for `embed/service.py`: the address of `llama-server` | `http://127.0.0.1:8091` |
+| `AIMEE_EMBED_PORT` | for `embed/service.py`: its port, on this computer only | `8060` |
+
+A deleted note leaves the tables and the files of the database at once, vectors included. A database that is older than this has traces of earlier deletions: stop `aimeed` and run `sqlite3 aimee.db VACUUM` once. Undo keeps the last deleted note in memory until you log out. Copies of the database, and other devices, are not reached.
+
+## Answers to questions
+
+With a language model, Aimee answers a question in one sentence and names the notes from which it comes, with a quote. It runs best together with the search by meaning. The model can run on this computer and then needs about 4 GB of memory:
+
+    llama-server -m MODEL.gguf --port 8090 -c 8192 -np 2 --cache-ram 0 --reasoning off
+    AIMEE_EMBED=http://127.0.0.1:8060 AIMEE_CHAT=http://127.0.0.1:8090/v1 bin/aimeed
+
+Then the search page has a link to `/question`. Programs send `POST /ask` with `{"question"}` as `application/json` and get `200` with `{"known", "answer", "sources": [{"name", "title", "quote"}], "given"}`. `given` names the notes that the model got, at most five. `query` is there if the model also searched for a date. If the model does not answer (`503`) or the limit for today is reached (`429`), `given` is still there.
+
+Any service with the form of chat completions and a JSON Schema for the answer works too. **The question and up to five notes then go to its provider.** Aimee prints the address at the start.
+
+| Variable | Meaning | If it is missing |
+|---|---|---|
+| `AIMEE_CHAT` | the address of the model, up to the part before `/chat/completions` | Aimee answers no questions |
+| `AIMEE_CHAT_MODEL` | the name of the model | `local` |
+| `AIMEE_CHAT_KEY`, or a file in `AIMEE_CHAT_KEY_FILE` | the key for a rented model, only sent over TLS or on this computer | no key |
+| `AIMEE_ASK_LIMIT` | how many questions are answered on one day, for all users together | `200` |
+
+Questions are not stored. The table `questions` has only numbers for each day: `sqlite3 -header aimee.db "SELECT * FROM questions"`.
+
+`python3 clients/judge.py evaluation/known.tsv evaluation/fresh.tsv evaluation/dates.tsv` measures how good the answers are for the invented collection. Run it before you change the model or the prompts in `chat/prompts.go`. Read the answers too (`--all`), because it only looks for words. `chat/standin.py` takes the place of a model in the tests.
 
 ## Other assistants, and reminders
 
@@ -118,6 +161,9 @@ The packages in Go, from the outside to the inside. An import only leads down th
 | `web`, `api` | pages and cookies; the form of the JSON |
 | `store/sqlite`, `store/memory` | two places for notes: a database with its tables, SQL and transactions, which keeps the users too, and the memory of the program, for tests |
 | `importer`, `reader`, `watch` | the formats of other programs; how files are read; how a change in the folder is noticed |
+| `meaning` | how the service for vectors is asked. `meaning/standin` takes its place in the tests |
+| `chat` | how a language model is asked: the prompts, the form of the answer, chat completions over HTTP. `chat/standin` takes its place in the tests |
+| `nearest` | how a vector is compared with many, in Rust with the tag `rust`, otherwise in Go |
 | `login` | what a user is, how a password is checked, and which passwords are too well known; it knows nothing about notes |
 | `secret` | where a key or password comes from |
 | `core` | everything that Aimee does with notes: adding, removing, the ways to search. Every question names an owner. `core.Notes` says what it expects of a place for notes, and `store/storetest` checks it |

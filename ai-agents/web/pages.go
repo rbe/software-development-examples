@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -24,14 +25,21 @@ type view struct {
 	Wrong   bool // the message is about a mistake
 	Query   string
 	By      string // the way to search
+	Meaning bool   // Aimee can search by meaning
+	Ask     bool   // Aimee can answer questions
 	Undo    string // what can be brought back
 	Hits    []core.Hit
 	Note    core.Note
+	Related []core.Hit
 }
 
 func (s *server) search(w http.ResponseWriter, r *http.Request, user login.User) {
 	v := view{Title: "Aimee", User: user.Name, Other: s.other.label(), Query: r.URL.Query().Get("q"),
-		By: r.URL.Query().Get("by"), Undo: s.done.label(user.ID)}
+		By: r.URL.Query().Get("by"), Undo: s.done.label(user.ID), Meaning: s.aimee.Has("both"),
+		Ask: s.aimee.CanAnswer()}
+	if v.By == "" && v.Meaning {
+		v.By = "both" // for people. Programs that name no way still get the best hits for the words
+	}
 	if v.Query == "" {
 		show(w, http.StatusOK, "search.html", v)
 		return
@@ -41,6 +49,12 @@ func (s *server) search(w http.ResponseWriter, r *http.Request, user login.User)
 	if errors.As(err, &mistake) || errors.Is(err, core.ErrUnknown) {
 		v.Message, v.Wrong = err.Error(), true
 		show(w, http.StatusBadRequest, "search.html", v)
+		return
+	}
+	if errors.Is(err, core.ErrNoMeaning) {
+		log.Println("Failed:", err)
+		v.Message, v.Wrong = core.ErrNoMeaning.Error(), true
+		show(w, http.StatusServiceUnavailable, "search.html", v)
 		return
 	}
 	if err != nil {
@@ -62,7 +76,12 @@ func (s *server) note(w http.ResponseWriter, r *http.Request, user login.User) {
 		failed(w, err)
 		return
 	}
-	show(w, http.StatusOK, "note.html", view{Title: note.Title, User: user.Name, Note: note})
+	related, err := s.aimee.Related(core.Owner(user.ID), note.Name)
+	if err != nil {
+		failed(w, err)
+		return
+	}
+	show(w, http.StatusOK, "note.html", view{Title: note.Title, User: user.Name, Note: note, Related: related})
 }
 
 func (s *server) newNote(w http.ResponseWriter, r *http.Request, user login.User) {

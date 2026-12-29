@@ -66,7 +66,7 @@ func TestAnswers(t *testing.T) {
 		{"GET", "/search?q=ladder+and+and", "", "", 400, `"position":12}`},
 		{"GET", "/search", "", "", 400, `"position":1}`},
 		{"GET", "/search?q=ladder&by=best", "", "", 200, `"source":"a.txt"`},
-		{"GET", "/search?q=ladder&by=moon", "", "", 400, `{"error":"choose \"best\" or \"newest\""}`},
+		{"GET", "/search?q=ladder&by=moon", "", "", 400, `{"error":"no such way to search, choose one of these: best"}`},
 		{"GET", "/notes/a.txt", "", "", 200, `{"name":"a.txt","title":"Shed","text":"The ladder is new."}`},
 		{"GET", "/notes/..%2Fa.txt", "", "", 404, `{"error":"there is no note with this name"}`},
 		{"DELETE", "/notes/a.txt", "", "", 405, "Method Not Allowed"},

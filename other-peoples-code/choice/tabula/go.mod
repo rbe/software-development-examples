@@ -1,3 +1,4 @@
+// The old versions are intended: the chapter finds their known holes with govulncheck.
 module example.org/choice/tabula
 
 go 1.26.0

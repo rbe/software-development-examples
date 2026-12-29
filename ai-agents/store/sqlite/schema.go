@@ -68,6 +68,27 @@ var migrations = []string{
 	ALTER TABLE new_documents RENAME TO documents;
 	ALTER TABLE new_words RENAME TO words;
 	CREATE INDEX words_by_document ON words (document_id);`,
+
+	// A vector is as private as its note, and goes with it.
+	`CREATE TABLE vectors (
+		document_id INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+		piece       INTEGER NOT NULL, -- 0, 1, 2 ...
+		model       TEXT NOT NULL,
+		start       INTEGER NOT NULL, -- in characters of the text
+		length      INTEGER NOT NULL,
+		vector      BLOB NOT NULL,    -- four bytes for each number
+		PRIMARY KEY (document_id, piece)
+	);`,
+
+	// Only numbers: what was asked, and by whom, is nobody's business.
+	`CREATE TABLE questions (
+		day      TEXT PRIMARY KEY,
+		asked    INTEGER NOT NULL,
+		answered INTEGER NOT NULL DEFAULT 0,
+		unknown  INTEGER NOT NULL DEFAULT 0,
+		read     INTEGER NOT NULL DEFAULT 0, -- tokens
+		written  INTEGER NOT NULL DEFAULT 0
+	);`,
 }
 
 // migrate runs the steps that this database does not have yet.

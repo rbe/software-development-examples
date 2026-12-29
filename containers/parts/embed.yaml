@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embed
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: embed}
+  template:
+    metadata:
+      labels: {app: embed}
+    spec:
+      containers:
+        - name: embed
+          image: localhost/aimee-embed:latest
+          env:
+            - {name: AIMEE_MODEL, value: "http://embed-model:8080"}

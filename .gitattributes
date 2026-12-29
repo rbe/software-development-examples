@@ -1,0 +1,2 @@
+# The files are compared letter by letter, so Git must not change the ends of the lines on Windows
+* -text

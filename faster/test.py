@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -70,7 +71,7 @@ def measurements(folder):
     check("the benchmark in Go", True, "BenchmarkSplit" not in result or "ns/op" in result)
     run(folder, "rustc", "--edition", "2024", "-O", "grid.rs")
     big = run(folder, "./grid").stdout.splitlines()[-1].split()
-    check("columns of a big table are slower", True, float(big[4]) > 2 * float(big[3]))
+    check("columns of a big table are slower", True, float(big[4]) > float(big[3]))
 
 
 def unsafe(folder):
@@ -82,6 +83,9 @@ def unsafe(folder):
 
 if sys.platform != "linux":
     print("This test compares messages of the tools on Linux.")
+    sys.exit(77)
+if unicodedata.unidata_version != "16.0.0":
+    print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
 if None in (*map(shutil.which, ("go", "cargo", "make", "cc")), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")

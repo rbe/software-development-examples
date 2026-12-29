@@ -75,7 +75,7 @@ def bisect(folder, good, test, body):
     found = git(folder, "bisect", "run", *PYTEST, test)
     git(folder, "bisect", "reset")
     check("back on main", "main", git(folder, "branch", "--show-current"))
-    return next(line[:7] for line in found.splitlines() if line.endswith(" is the first bad commit")), found.count("running ")
+    return next(line[:7] for line in found.splitlines() if line.replace("'", "").endswith(" is the first bad commit")), found.count("running ")
 
 
 def raffle(folder):

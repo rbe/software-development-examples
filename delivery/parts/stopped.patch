@@ -1,0 +1,13 @@
+diff --git a/core/ways.go b/core/ways.go
+index 6109525..5227699 100644
+--- a/core/ways.go
++++ b/core/ways.go
+@@ -30,7 +30,7 @@ func byScore(a, b Hit) int {
+ }
+ 
+ func byDate(a, b Hit) int {
+-	return cmp.Or(cmp.Compare(query.DateOf(b.Source), query.DateOf(a.Source)), cmp.Compare(a.Source, b.Source))
++	return cmp.Or(cmp.Compare(query.DateOf(a.Source), query.DateOf(b.Source)), cmp.Compare(a.Source, b.Source))
+ }
+ 
+ // Measured searches like way. Afterwards it reports the number of hits and the time.

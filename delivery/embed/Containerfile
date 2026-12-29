@@ -1,0 +1,10 @@
+# The service that turns texts into vectors, in Python
+FROM docker.io/library/python:3.14.11-slim-trixie
+WORKDIR /app
+COPY pieces.py service.py ./
+ENV AIMEE_EMBED_LISTEN=0.0.0.0 PYTHONDONTWRITEBYTECODE=1
+USER 65532:65532
+EXPOSE 8060
+# Python knows what to do at Ctrl and C (SIGINT). As the first process of a container, it would ignore SIGTERM.
+STOPSIGNAL SIGINT
+ENTRYPOINT ["python3", "service.py"]

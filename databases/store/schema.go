@@ -1,0 +1,61 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+)
+
+// Each step brings the schema from one version to the next. Steps that have been
+// delivered are never changed: a new step comes at the end.
+var migrations = []string{
+	`CREATE TABLE documents (
+		id    INTEGER PRIMARY KEY,
+		name  TEXT NOT NULL UNIQUE,
+		title TEXT NOT NULL,
+		text  TEXT NOT NULL,
+		date  TEXT -- 2026-05-14, or NULL
+	);
+	CREATE TABLE words (
+		word        TEXT NOT NULL,
+		document_id INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+		count       INTEGER NOT NULL,
+		PRIMARY KEY (word, document_id)
+	);
+	CREATE INDEX words_by_document ON words (document_id);`,
+
+	`ALTER TABLE documents ADD COLUMN origin TEXT NOT NULL DEFAULT 'folder';`,
+}
+
+// migrate runs the steps that this database does not have yet.
+func migrate(db *sql.DB) error {
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version > len(migrations) {
+		return fmt.Errorf("the database has version %d, this program knows only %d", version, len(migrations))
+	}
+	for i, step := range migrations[version:] {
+		if err := apply(db, step, version+i+1); err != nil {
+			return fmt.Errorf("migration %d: %w", version+i+1, err)
+		}
+	}
+	return nil
+}
+
+func apply(db *sql.DB, step string, version int) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(step); err != nil {
+		return err
+	}
+	// PRAGMA takes no placeholder. version is a number from this program.
+	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

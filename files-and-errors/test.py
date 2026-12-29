@@ -32,7 +32,8 @@ def python(folder, *words, typed=""):
 
 
 def content(folder):
-    return {path.name: path.read_bytes() for path in folder.iterdir()}
+    # Python writes the end of a line on Windows as two bytes
+    return {path.name: path.read_bytes().replace(b"\r\n", b"\n") for path in folder.iterdir()}
 
 
 def reading(folder):

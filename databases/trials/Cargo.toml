@@ -1,0 +1,11 @@
+[package]
+name = "careful"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "careful"
+path = "careful.rs"
+
+[dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }

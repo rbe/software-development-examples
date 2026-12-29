@@ -1,0 +1,5 @@
+# Faulty on purpose: the key is gone from the last layer and still there in the one before.
+FROM docker.io/library/ubuntu:26.04
+COPY practice-key.txt /key
+RUN sha256sum /key > /used
+RUN rm /key

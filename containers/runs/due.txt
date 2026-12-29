@@ -1,0 +1,38 @@
+ 1 read_file {"name":"tasks/due.md"}
+   -> # Task: which reminders are due Write the file `remind/due.go`, package `remind`, with two functi...
+ 2 list_files {}
+   -> AGENTS.md Makefile README.md SECURITY.md agent/agent.py agent/assistant.py agent/build.py agent/f...
+ 3 read_file {"name":"remind/remind.go"}
+   -> // Package remind finds dates in notes and says which of them come soon. package remind import "t...
+ 4 write_file {"name":"remind/due.go","text":"// Package remind finds dates in notes and says which of them com...
+   -> wrote 57 lines
+ 5 run_tests {}
+   -> FAIL example.org/aimee/remind [build failed] FAIL # example.org/aimee/remind [example.org/aimee/r...
+ 6 write_file {"name":"remind/due.go","text":"// Package remind finds dates in notes and says which of them com...
+   -> wrote 58 lines
+ 7 run_tests {}
+   -> FAIL example.org/aimee/remind [build failed] FAIL # example.org/aimee/remind [example.org/aimee/r...
+ 8 read_file {"name":"remind/remind.go"}
+   -> // Package remind finds dates in notes and says which of them come soon. package remind import "t...
+ 9 write_file {"name":"remind/due.go","text":"// Package remind finds dates in notes and says which of them com...
+   -> wrote 58 lines
+10 run_tests {}
+   -> ok example.org/aimee/remind 0.002s
+11 read_file {"name":"remind/due_test.go"}
+   -> package remind import ( "testing" "time" ) var birthday = Reminder{day("2026-06-12"), "2026-05-30...
+12 read_file {"name":"remind/remind_test.go"}
+   -> package remind import "time" // day makes the tests easier to read. func day(text string) time.Ti...
+13 run_tests {}
+   -> ok example.org/aimee/remind (cached)
+All tests pass. Let me summarize what I did:
+
+## Summary
+
+I implemented the `remind/due.go` file with two functions:
+
+1. **`Due(all []Reminder, today time.Time, days int) []Reminder`**: Filters reminders whose `Day` falls between today and `days` days later (inclusive), sorts them by `Day` first and then by `Note`, and returns the filtered/sorted slice without modifying the original.
+
+2. **`Line(r Reminder, today time.Time) string`**: Returns a formatted string showing the reminder's date, how far away it is (today, tomorrow, or "in X days"), the title, and the note filename.
+
+I used `time.Date()` to extract just the date portion from `time.Time` values since `today.Date()` returns a struct with 3 values in Go 1.26. The tests pass successfully.
+After 1914 seconds.

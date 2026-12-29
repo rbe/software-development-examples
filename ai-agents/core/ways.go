@@ -3,6 +3,10 @@ package core
 import (
 	"cmp"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"example.org/aimee/query"
@@ -43,13 +47,13 @@ func Measured(way Way, report func(hits int, took time.Duration)) Way {
 type Ways map[string]Way
 
 // ErrUnknown says that there is no way with this name.
-var ErrUnknown = errors.New(`choose "best" or "newest"`)
+var ErrUnknown = errors.New("no such way to search")
 
 // Find searches in the way with this name. Without a name, it is "best".
 func (w Ways) Find(owner Owner, name, text string) ([]Hit, error) {
 	way, known := w[cmp.Or(name, "best")]
 	if !known {
-		return nil, ErrUnknown
+		return nil, fmt.Errorf("%w, choose one of these: %s", ErrUnknown, strings.Join(slices.Sorted(maps.Keys(w)), ", "))
 	}
 	return way(owner, text)
 }

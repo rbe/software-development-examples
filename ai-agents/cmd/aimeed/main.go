@@ -21,6 +21,7 @@ import (
 	"example.org/aimee/api"
 	"example.org/aimee/core"
 	"example.org/aimee/document"
+	"example.org/aimee/meaning"
 	"example.org/aimee/reader"
 	"example.org/aimee/secret"
 	"example.org/aimee/store/sqlite"
@@ -91,8 +92,13 @@ func other(address string) *web.Other {
 }
 
 // ways returns the ways to search, each with a line in the log. The query is private and stays out of it.
-func ways(source core.Source) core.Ways {
-	ways := core.Ways{"best": core.Best(source), "newest": core.Newest(source)}
+// Without a model, embedder is nil and the ways by meaning are missing.
+func ways(notes *sqlite.Store, embedder core.Embedder) core.Ways {
+	ways := core.Ways{"best": core.Best(notes), "newest": core.Newest(notes), "words": core.AnyWord(notes)}
+	if embedder != nil {
+		ways["meaning"] = core.Meaning(embedder, notes)
+		ways["both"] = core.Both(ways["words"], ways["meaning"])
+	}
 	for name, way := range ways {
 		ways[name] = core.Measured(way, func(hits int, took time.Duration) {
 			log.Printf("Search, %s: %d hits in %.1f ms", name, hits, float64(took.Microseconds())/1000)
@@ -129,7 +135,19 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 	if err := notes.GiveFolder(whose); err != nil {
 		return err
 	}
-	aimee := core.New(ways(notes), notes, time.Now)
+	var embedder core.Embedder // nil if Aimee knows only words
+	if address := os.Getenv("AIMEE_EMBED"); address != "" {
+		embedder = meaning.New(address)
+	}
+	aimee := core.New(ways(notes, embedder), notes, time.Now)
+	if embedder != nil {
+		aimee = aimee.WithVectors(notes)
+	}
+	if address := os.Getenv("AIMEE_CHAT"); address != "" {
+		if aimee, err = answering(aimee, notes, address); err != nil {
+			return err
+		}
+	}
 	take := func(d *document.Document) {
 		if err := aimee.Take(whose, d); err != nil {
 			log.Println("Skipped:", err)
@@ -167,6 +185,13 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 		return err
 	}
 	ctx, cancel := context.WithCancel(ctx)
+	learned := make(chan struct{})
+	go func() {
+		defer close(learned)
+		if embedder != nil {
+			learn(ctx, every, embedder, notes)
+		}
+	}()
 	answered := make(chan error, 1)
 	go func() {
 		defer cancel() // without the interface, there is no reason to go on watching
@@ -183,5 +208,6 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 		fmt.Printf("%s: %s\n", change.Kind, change.Name)
 	})
 	cancel()
+	<-learned // the database closes only afterwards
 	return errors.Join(err, <-answered)
 }

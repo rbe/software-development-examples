@@ -18,10 +18,47 @@ type Aimee struct {
 	ways  Ways
 	notes Notes
 	clock func() time.Time
+
+	vectors Vectors // nil if Aimee knows only words
+
+	model Model // nil if Aimee answers no questions
+	tally Tally
+	limit int // questions on one day
 }
 
 // New puts the core together. The clock says which day it is when a note is added.
-func New(ways Ways, notes Notes, clock func() time.Time) *Aimee { return &Aimee{ways, notes, clock} }
+func New(ways Ways, notes Notes, clock func() time.Time) *Aimee {
+	return &Aimee{ways: ways, notes: notes, clock: clock}
+}
+
+// WithVectors returns an Aimee that also knows which notes are related.
+func (a *Aimee) WithVectors(vectors Vectors) *Aimee {
+	more := *a
+	more.vectors = vectors
+	return &more
+}
+
+// WithModel returns an Aimee that also answers questions, up to limit of them on one day.
+func (a *Aimee) WithModel(model Model, tally Tally, limit int) *Aimee {
+	more := *a
+	more.model, more.tally, more.limit = model, tally, limit
+	return &more
+}
+
+// Has reports whether there is a way to search with this name.
+func (a *Aimee) Has(way string) bool {
+	_, known := a.ways[way]
+	return known
+}
+
+// Related returns the notes that are most similar to this one, or none if Aimee knows only words.
+func (a *Aimee) Related(owner Owner, name string) ([]Hit, error) {
+	if a.vectors == nil {
+		return nil, nil
+	}
+	near, err := a.vectors.Similar(owner, name, related)
+	return hitsOf(near), err
+}
 
 // Refused says why Aimee does not take a note. The text is meant for the person who sent it.
 type Refused string

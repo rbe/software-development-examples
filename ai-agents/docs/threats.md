@@ -13,6 +13,13 @@ The notes of each person, against everybody else. The passwords and keys. That n
 | without a login | read or change notes | `members` in front of every page and the interface | `TestNothingWithoutLogin` |
 | with a login | open, delete or bring back somebody else's note by its name | every question carries the owner; no such note means "no note" | `TestNobodyReachesSomebodyElsesNote` |
 | with a login | learn from scores, numbers or names what others have | counts and names are per owner | `TestContract`, part "others change nothing" |
+| with a login | find somebody else's note by its meaning, or among the related ones | the vectors are chosen by owner before anything is compared | `TestNobodyFindsSomebodyElsesNoteByMeaning`, `TestMeaningOnThePages` |
+| who gets the files of the database | read what was deleted long ago | deleted text, words and vectors are overwritten | `TestNothingIsLeftInTheFiles`, `TestADeletedNoteDoesNotComeBack` |
+| who answers in place of the service for vectors | send the notes on to another address | `aimeed` follows no redirection | `TestNotesGoNowhereElse` |
+| with a login | get an answer from somebody else's notes | the notes for the model are chosen by owner | `TestNobodyGetsAnswersFromSomebodyElsesNotes`, `TestAnswersOnThePages` |
+| who writes a note, for example one that was imported | make the model answer something else (prompt injection) | the model has no tools; without a quote from a note there is no answer; its text never becomes a link or a picture | `TestOnlyProvenAnswers`, `TestAnswersOnThePages` |
+| who answers in place of the language model | send questions and notes on to another address, or read the key on the way | no redirection, no key without TLS | `TestQuestionsGoNowhereElse`, `TestTheKeyNeedsEncryption` |
+| with a login | run up a bill | a limit for each day | `TestTheLimitHolds`, `TestQuestionsAreOnlyCounted` |
 | without a login | guess a password | waiting after five attempts, a list of known passwords | `TestLimiter`, `TestKnownPasswords` |
 | with their own website | send requests from a visitor's browser | checks of origin and host | `TestGuards` |
 | who writes a note | run code in a reader's browser | templates, Content Security Policy | `TestForeignCodeIsOnlyText` |
@@ -28,6 +35,11 @@ The notes of each person, against everybody else. The passwords and keys. That n
 
 ## What we accept
 
+- The service in `embed/` and the model behind it see every note and every question in full. Both listen on this computer only, have no login and keep nothing on the disk. The model server may hold the last texts in its memory.
+- The language model sees each question and up to five notes. On this computer they stay here. A rented one means that its provider gets them, and what happens to them there is a matter of the contract.
+- A planted note can still spoil the answer to a question for which it was found. Its name stands beside the answer.
+- One person can use up the limit for everybody.
+- A vector says a good deal about its text, so a copy of the vectors is as private as a copy of the notes. Copies and backups from before a deletion still have the note.
 - Whoever administers the computer, or controls the account `aimee`, reads all notes. They are not encrypted for each person.
 - What an assistant reads through `aimee-mcp`, it can pass on, to its model and through its other tools. Aimee cannot prevent that, only its user can.
 - A stolen disk or copy shows all notes, unless it is encrypted.

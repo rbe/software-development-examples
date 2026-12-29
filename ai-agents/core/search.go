@@ -32,6 +32,11 @@ func find(source Source, owner Owner, text string, order func(a, b Hit) int) ([]
 	if err != nil {
 		return nil, err
 	}
+	return ranked(source, owner, node, order)
+}
+
+// ranked returns the documents that match, in this order.
+func ranked(source Source, owner Owner, node query.Node, order func(a, b Hit) int) ([]Hit, error) {
 	matches, err := source.Matches(owner, node)
 	if err != nil {
 		return nil, err

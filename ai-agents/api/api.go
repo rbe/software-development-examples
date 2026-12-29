@@ -66,6 +66,7 @@ func New(aimee *core.Aimee) http.Handler {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /notes/{name}", s.read)
 	mux.HandleFunc("POST /notes", s.add)
+	mux.HandleFunc("POST /ask", s.ask)
 	return mux
 }
 
@@ -79,6 +80,11 @@ func (s server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, core.ErrUnknown) {
 		send(w, http.StatusBadRequest, Problem{Error: err.Error()})
+		return
+	}
+	if errors.Is(err, core.ErrNoMeaning) {
+		log.Println("Failed:", err)
+		send(w, http.StatusServiceUnavailable, Problem{Error: core.ErrNoMeaning.Error()})
 		return
 	}
 	if err != nil {

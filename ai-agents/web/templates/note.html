@@ -3,6 +3,14 @@
 <main>
   <h1>{{.Note.Title}}</h1>
   <p class="text">{{.Note.Text}}</p>
+  {{if .Related}}
+  <h2>Related notes</h2>
+  <ul>
+    {{range .Related}}
+    <li><a href="/note/{{.Source}}">{{.Title}}</a></li>
+    {{end}}
+  </ul>
+  {{end}}
   <form action="/note/{{.Note.Name}}/delete" method="post">
     <button>Delete this note</button>
   </form>

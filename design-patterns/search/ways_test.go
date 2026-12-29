@@ -1,0 +1,58 @@
+package search
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"example.org/aimee/store"
+)
+
+func TestNewest(t *testing.T) {
+	hits, err := Newest(fake{Found: []store.Match{
+		match("plants.md", "", nil),
+		match("2025-11-02-roof.txt", "", nil),
+		match("2026-05-14-garden.txt", "", nil),
+		match("2026-05-14-beds.txt", "", nil),
+	}})("x")
+	var names []string
+	for _, hit := range hits {
+		names = append(names, hit.Source)
+	}
+	want := []string{"2026-05-14-beds.txt", "2026-05-14-garden.txt", "2025-11-02-roof.txt", "plants.md"}
+	if !slices.Equal(names, want) || err != nil {
+		t.Errorf("got %v, %v, want %v", names, err, want)
+	}
+}
+
+func TestMeasuredChangesNothing(t *testing.T) {
+	broken := errors.New("no database")
+	for _, c := range []struct {
+		hits []Hit
+		err  error
+	}{{[]Hit{{Source: "a.txt"}, {Source: "b.txt"}}, nil}, {nil, broken}} {
+		reported := -1
+		way := Measured(func(string) ([]Hit, error) { return c.hits, c.err },
+			func(hits int, took time.Duration) { reported = hits })
+		hits, err := way("ladder")
+		if !slices.Equal(hits, c.hits) || err != c.err || reported != len(c.hits) {
+			t.Errorf("got %v, %v and a report of %d", hits, err, reported)
+		}
+	}
+}
+
+func TestWays(t *testing.T) {
+	named := func(name string) Way {
+		return func(string) ([]Hit, error) { return []Hit{{Source: name}}, nil }
+	}
+	ways := Ways{"best": named("b"), "newest": named("n")}
+	for name, want := range map[string]string{"": "b", "best": "b", "newest": "n"} {
+		if hits, err := ways.Find(name, "x"); err != nil || hits[0].Source != want {
+			t.Errorf("%q: got %v, %v", name, hits, err)
+		}
+	}
+	if _, err := ways.Find("oldest", "x"); !errors.Is(err, ErrUnknown) {
+		t.Errorf("oldest: %v", err)
+	}
+}

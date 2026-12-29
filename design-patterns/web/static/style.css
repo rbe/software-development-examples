@@ -1,0 +1,61 @@
+/* The same look on every page of Aimee. */
+body {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+  font: 1.1rem/1.5 system-ui, sans-serif;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: bold;
+}
+
+input, select, textarea, button {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid #64748b;
+  border-radius: 0.3rem;
+}
+
+input, textarea {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+button {
+  margin-top: 0.5rem;
+  color: #ffffff;
+  background: #1d4e89;
+}
+
+a {
+  color: #1d4e89;
+}
+
+:focus-visible {
+  outline: 3px solid #8a5a00;
+  outline-offset: 2px;
+}
+
+#hint {
+  color: #475569;
+}
+
+#message {
+  font-weight: bold;
+}
+
+.text {
+  white-space: pre-wrap; /* keep the lines of the note */
+}

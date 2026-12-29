@@ -1,0 +1,3 @@
+module example.org/practice
+
+go 1.26.0

@@ -33,6 +33,8 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`web-application`](web-application) | A web application from front to back | With the folder `collection` beside the programs: `make`, then `make test` and `make race`; a user: `bin/aimeed user noor`; the service: `AIMEE_NOTES=collection bin/aimeed`, then <http://127.0.0.1:8080> |
 | [`clean-code`](clean-code) | Clean Code: readable for the next person | With the folder `collection` beside the programs: `python3 -m pytest`, and `python3 compare.py ranking_messy` to compare `ranking.py` with the messy version; in `overview`: `python3 -m pytest`; in `languages`: `go run count.go` |
 | [`coding-with-ai`](coding-with-ai) | Coding with AI | `go build -o bin/ ./cmd/...`, `go test ./...` and `python3 -m pytest`, with the folder `collection` beside the programs; then `bin/aimee-import imported samples/*` |
+| [`design`](design) | Software design: modules, coupling, contracts | With the folder `collection` beside the programs: `make`, then `make test` and `make race`; the small programs: `python3 parts/tray.py`, `rustc --edition 2024 parts/states.rs` |
+| [`debugging`](debugging) | Debugging: finding faults | With the folder `collection` beside the programs: `go build -o bin/ ./cmd/replay`, then `bin/replay collection service.log "terrace winter"` |
 | [`understanding-ai`](understanding-ai) | How a language model works | Start with `python3 wordmodel.py collection` and, with llama-server running, `python3 next_token.py TEXT` |
 
 ## Test them

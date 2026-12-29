@@ -182,7 +182,7 @@ def main():
         files(folder)
         programs(folder)
         reason = build(folder)
-        if not reason:
+        if not reason and not failures:
             try:
                 containers(folder)
             finally:

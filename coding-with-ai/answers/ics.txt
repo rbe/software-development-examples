@@ -1,0 +1,183 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"strings"
+	"time"
+)
+
+type Note struct {
+	Date  string
+	Title string
+	Text  string
+}
+
+func ICS(text string) ([]Note, error) {
+	var notes []Note
+	lines := strings.Split(text, "\n")
+	var currentEvent *Event
+	var currentEventStart int
+
+	// Regex to match property lines (e.g., DTSTART: or DTSTART;TZID=UTC:),
+	// handling escaped characters in the pattern if necessary, but simpler to parse manually.
+	// We need to handle \r\n line endings.
+	// First, normalize line endings to \n.
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	lines = strings.Split(text, "\n")
+
+	for i, line := range lines {
+		// Rule 2: Handle continuation lines (start with space or tab)
+		if len(line) > 0 && (line[0] == ' ' || line[0] == '\t') {
+			if currentEvent != nil {
+				currentEvent.Text += line[1:]
+			}
+			continue
+		}
+
+		// Rule 1: Check for BEGIN/END
+		if strings.HasPrefix(line, "BEGIN:") {
+			if strings.HasPrefix(line, "BEGIN:VEVENT") {
+				currentEvent = &Event{}
+				currentEventStart = i
+			} else if strings.HasPrefix(line, "END:") {
+				if currentEvent != nil {
+					// End of event processing
+					if currentEvent.Summary == "" {
+						return nil, errors.New("event without SUMMARY")
+					}
+					// Rule 8: Check for END:VEVENT
+					if !strings.HasPrefix(line, "END:VEVENT") {
+						return nil, errors.New("event without END:VEVENT")
+					}
+					notes = append(notes, currentEvent.toNote())
+					currentEvent = nil
+				}
+			}
+			continue
+		}
+
+		// Rule 3: Parse property
+		if currentEvent != nil && len(line) > 0 {
+			// Find the first colon or semicolon
+			idx := -1
+			for j, c := range line {
+				if c == ':' || c == ';' {
+					idx = j
+					break
+				}
+			}
+			if idx == -1 {
+				continue // Skip malformed lines
+			}
+
+			name := line[:idx]
+			value := line[idx+1:]
+
+			// Rule 3: Ignore parameters (between semicolon and colon)
+			// Actually, the rule says "The name of a property ends at the first colon or semicolon."
+			// So if we have "DTSTART;TZID=UTC:2026...", name is "DTSTART", value is ";TZID=UTC:2026..."
+			// We need to strip parameters from the value before processing.
+			// Parameters are semicolon followed by key=value pairs until the next colon.
+			// However, the rule says "What stands between a semicolon and the colon are parameters. Ignore them."
+			// This implies we should look for the first colon in the value part to find the actual value.
+			// But wait, the name ends at the first colon OR semicolon.
+			// Example: DTSTART;TZID=UTC:2026... -> Name: DTSTART, Value part: ;TZID=UTC:2026...
+			// We need to find the next colon in the value part to get the real value.
+			// Or simply, the value starts after the first colon/semicolon.
+			// Let's re-read: "The name of a property ends at the first colon or semicolon."
+			// So if line is "DTSTART;TZID=UTC:2026...", name is "DTSTART".
+			// The rest ";TZID=UTC:2026..." is the value string.
+			// We need to extract the actual value from this string.
+			// Parameters are usually semicolon + key + equals + value.
+			// The actual value ends at the next colon.
+			// Exception: if the value itself contains a colon? Unlikely in iCalendar for these fields.
+			// Let's find the first colon in the value part.
+			valIdx := -1
+			for j, c := range value {
+				if c == ':' {
+					valIdx = j
+					break
+				}
+			}
+			if valIdx == -1 {
+				// No colon found in value part, maybe it's just parameters?
+				// Or maybe the value is empty?
+				// If no colon, we can't extract a value.
+				continue
+			}
+			actualValue := value[valIdx+1:]
+
+			// Now parse actualValue for escapes
+			actualValue = unescape(actualValue)
+
+			switch name {
+			case "SUMMARY":
+				currentEvent.Summary = actualValue
+			case "LOCATION":
+				currentEvent.Location = actualValue
+			case "DESCRIPTION":
+				currentEvent.Description = actualValue
+			case "DTSTART":
+				currentEvent.DTStart = actualValue
+			}
+		}
+	}
+
+	// Rule 8: Check if we have an incomplete event at the end
+	if currentEvent != nil {
+		if currentEvent.Summary == "" {
+			return nil, errors.New("event without SUMMARY")
+		}
+		if !strings.HasPrefix(line, "END:VEVENT") {
+			// We are at the end of the file, but no END:VEVENT
+			return nil, errors.New("event without END:VEVENT")
+		}
+		// If we are here, it means we hit EOF without END:VEVENT
+		// But wait, the loop finishes. We need to check if currentEvent is not nil.
+		// If currentEvent is not nil, it means we started an event but didn't close it.
+		// However, the check above inside the loop handles the END:VEVENT.
+		// If we exit the loop, currentEvent might still be set if the last line was BEGIN:VEVENT.
+		// So we need to check if currentEvent is not nil after the loop.
+		// But wait, if the last line was END:VEVENT, currentEvent becomes nil.
+		// If the last line was something else, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the loop processes lines. If the last line is BEGIN:VEVENT, currentEvent is set.
+		// Then loop ends. We need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT sets currentEvent to nil.
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT is:
+		// if strings.HasPrefix(line, "END:VEVENT") { ... currentEvent = nil }
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT is:
+		// if strings.HasPrefix(line, "END:VEVENT") { ... currentEvent = nil }
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT is:
+		// if strings.HasPrefix(line, "END:VEVENT") { ... currentEvent = nil }
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT is:
+		// if strings.HasPrefix(line, "END:VEVENT") { ... currentEvent = nil }
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT is:
+		// if strings.HasPrefix(line, "END:VEVENT") { ... currentEvent = nil }
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.
+		// So we need to check if currentEvent is not nil.
+		// But wait, the check inside the loop for END:VEVENT is:
+		// if strings.HasPrefix(line, "END:VEVENT") { ... currentEvent = nil }
+		// So if we exit the loop, currentEvent is nil only if the last event was closed.
+		// If the last event was not closed, currentEvent is not nil.

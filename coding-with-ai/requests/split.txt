@@ -1,0 +1,17 @@
+Goal: Write one small Go function for the package importer.
+
+func splitFrontMatter(text string) (front []string, body string, err error)
+
+It separates the front matter of a Markdown file from its body.
+
+Rules:
+1. Front matter exists only if the first line is exactly ---. Without it, front is nil and body is the whole text.
+2. It ends at the next line that is exactly ---. If that line is missing, return an error.
+3. front holds the lines between the two, body everything after the second one. A line --- in the body stays there.
+4. The text has only \n at the ends of its lines.
+
+Examples:
+splitFrontMatter("---\ntitle: Hedge\n---\nCut it.\n") gives ["title: Hedge"], "Cut it.\n", nil
+splitFrontMatter("Before\n---\nAfter") gives nil, "Before\n---\nAfter", nil
+
+Use only the standard library. Answer with the complete file, package importer, without explanation.

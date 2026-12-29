@@ -1,0 +1,15 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+func dayOf(value string) (string, error) {
+	t, err := time.Parse("20060102", value)
+	if err != nil {
+		return "", errors.New("invalid date format")
+	}
+	return t.Format("2006-01-02"), nil
+}

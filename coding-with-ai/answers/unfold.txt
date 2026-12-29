@@ -1,0 +1,48 @@
+package importer
+
+func unfold(text string) []string {
+	var lines []string
+	var currentLine string
+	var i int
+
+	for i < len(text) {
+		if text[i] == '\r' && i+1 < len(text) && text[i+1] == '\n' {
+			line := currentLine + text[i+1:]
+			currentLine = ""
+			i++
+		} else if text[i] == '\n' {
+			line := currentLine + text[i+1:]
+			currentLine = ""
+			i++
+		} else if text[i] == ' ' || text[i] == '\t' {
+			if currentLine == "" {
+				currentLine = text[i:]
+			} else {
+				currentLine = currentLine + text[i:]
+			}
+			i++
+		} else {
+			if currentLine == "" {
+				currentLine = text[i:]
+			} else {
+				currentLine = currentLine + text[i:]
+			}
+			i++
+		}
+	}
+
+	if currentLine != "" {
+		lines = append(lines, currentLine)
+	}
+
+	var result []string
+	for _, line := range lines {
+		if len(line) > 0 && (line[0] == ' ' || line[0] == '\t') {
+			result = append(result, line[1:])
+		} else {
+			result = append(result, line)
+		}
+	}
+
+	return result
+}

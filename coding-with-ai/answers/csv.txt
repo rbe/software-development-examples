@@ -1,0 +1,195 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+type Note struct {
+	Date  string
+	Title string
+	Text  string
+}
+
+func CSV(text string) ([]Note, error) {
+	reader := strings.NewReader(text)
+	scanner := bufio.NewScanner(reader)
+	
+	var headerMap map[string]int
+	var colOrder []string
+	var dateIdx, titleIdx, textIdx int
+
+	// Read header
+	if !scanner.Scan() {
+		return nil, fmt.Errorf("line 1: empty file")
+	}
+	headerLine := scanner.Text()
+	
+	// Parse header
+	headerFields := parseCSVFields(headerLine)
+	colOrder = make([]string, len(headerFields))
+	for i, f := range headerFields {
+		colOrder[i] = f
+	}
+	
+	// Find indices for date, title, text (case-insensitive)
+	dateIdx = -1
+	titleIdx = -1
+	textIdx = -1
+	
+	for i, f := range colOrder {
+		lower := strings.ToLower(f)
+		if lower == "date" {
+			dateIdx = i
+		} else if lower == "title" {
+			titleIdx = i
+		} else if lower == "text" {
+			textIdx = i
+		}
+	}
+	
+	// Validate required columns exist
+	if dateIdx == -1 || titleIdx == -1 || textIdx == -1 {
+		return nil, fmt.Errorf("line 1: missing required columns (date, title, text)")
+	}
+	
+	notes := []Note{}
+	lineNum := 1
+	
+	for scanner.Scan() {
+		lineNum++
+		line := scanner.Text()
+		
+		// Skip empty lines
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		
+		fields := parseCSVFields(line)
+		
+		// Extract values
+		dateVal := ""
+		titleVal := ""
+		textVal := ""
+		
+		if dateIdx >= 0 && dateIdx < len(fields) {
+			dateVal = trim(fields[dateIdx])
+		}
+		if titleIdx >= 0 && titleIdx < len(fields) {
+			titleVal = trim(fields[titleIdx])
+		}
+		if textIdx >= 0 && textIdx < len(fields) {
+			textVal = trim(fields[textIdx])
+		}
+		
+		// Rule 5: A row without a title is an error
+		if titleVal == "" {
+			return nil, fmt.Errorf("line %d: missing title", lineNum)
+		}
+		
+		// Rule 5: Date validation
+		if dateVal != "" {
+			if !isValidDate(dateVal) {
+				return nil, fmt.Errorf("line %d: invalid date format '%s'", lineNum, dateVal)
+			}
+		}
+		
+		notes = append(notes, Note{
+			Date:  dateVal,
+			Title: titleVal,
+			Text:  textVal,
+		})
+	}
+	
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("line %d: %w", lineNum, err)
+	}
+	
+	return notes, nil
+}
+
+func parseCSVFields(line string) []string {
+	var fields []string
+	var current strings.Builder
+	inQuotes := false
+	escaped := false
+	
+	for _, ch := range line {
+		if escaped {
+			current.WriteRune(ch)
+			escaped = false
+			continue
+		}
+		
+		if ch == '"' {
+			if inQuotes {
+				// End of quoted field
+				fields = append(fields, current.String())
+				current.Reset()
+				inQuotes = false
+			} else {
+				// Start of quoted field
+				inQuotes = true
+			}
+		} else if ch == ',' && !inQuotes {
+			fields = append(fields, current.String())
+			current.Reset()
+		} else {
+			current.WriteRune(ch)
+		}
+	}
+	
+	if inQuotes {
+		fields = append(fields, current.String())
+	}
+	
+	return fields
+}
+
+func trim(s string) string {
+	s = strings.TrimSpace(s)
+	// Remove line breaks at start and end
+	s = strings.TrimLeftFunc(s, func(r rune) bool {
+		return r == '\n' || r == '\r'
+	})
+	s = strings.TrimRightFunc(s, func(r rune) bool {
+		return r == '\n' || r == '\r'
+	})
+	return s
+}
+
+func isValidDate(s string) bool {
+	// Pattern: YYYY-MM-DD
+	re := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	if !re.MatchString(s) {
+		return false
+	}
+	
+	parts := strings.Split(s, "-")
+	year, _ := strconv.Atoi(parts[0])
+	month, _ := strconv.Atoi(parts[1])
+	day, _ := strconv.Atoi(parts[2])
+	
+	if month < 1 || month > 12 {
+		return false
+	}
+	
+	// Days in each month
+	daysInMonth := []int{0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
+	
+	// Leap year check
+	if year%400 == 0 || (year%4 == 0 && year%100 != 0) {
+		daysInMonth[2] = 29
+	}
+	
+	if day < 1 || day > daysInMonth[month] {
+		return false
+	}
+	
+	return true
+}

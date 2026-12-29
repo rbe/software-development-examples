@@ -1,0 +1,15 @@
+{{template "top" .}}
+{{template "menu" .}}
+<main>
+  <h1>New note</h1>
+  <p id="message" role="alert">{{.Message}}</p>
+  <form action="/new" method="post">
+    <label for="title">Title</label>
+    <input id="title" name="title" value="{{.Note.Title}}" maxlength="200" required aria-describedby="message">
+    <label for="text">Text</label>
+    <textarea id="text" name="text" rows="8">{{.Note.Text}}</textarea>
+    <button>Save</button>
+  </form>
+</main>
+</body>
+</html>

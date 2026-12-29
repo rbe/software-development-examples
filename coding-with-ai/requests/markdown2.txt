@@ -1,0 +1,14 @@
+It does not compile. The complete messages:
+
+found packages main (markdown.go) and importer (markdown_test.go) in /home/you/aimee/importer
+importer/markdown.go:4:2: "bufio" imported and not used
+importer/markdown.go:7:2: "os" imported and not used
+importer/markdown.go:8:2: "regexp" imported and not used
+importer/markdown.go:114:7: no new variables on left side of :=
+
+After repairing these by hand, Markdown returns an error for the typical file of the request:
+
+got  {"" "" ""}, missing closing front matter delimiter
+want {"2026-03-15" "Raised beds: the plan" "# Raised beds\n\nTwo along the fence."}
+
+The type Note exists already, do not declare it again. Check each of the seven rules again. Answer with the complete file.

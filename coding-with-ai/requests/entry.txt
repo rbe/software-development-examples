@@ -1,0 +1,16 @@
+Goal: Write one small Go function for the package importer.
+
+func entry(line string) (key, value string)
+
+It takes one line of front matter apart.
+
+Rules:
+1. key is everything before the first colon, value everything after it, both without spaces around them.
+2. If value begins and ends with a double quote, remove one quote on each side. A single " alone stays.
+3. A line without a colon gives two empty texts.
+
+Examples:
+entry("title: \"Raised beds: the plan\"") gives "title", "Raised beds: the plan"
+entry("tags: garden") gives "tags", "garden"
+
+Use only the standard library. Answer with the complete file, package importer, without explanation.

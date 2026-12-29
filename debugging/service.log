@@ -1,0 +1,51 @@
+time=2026-11-12T07:58:03.113+01:00 level=INFO msg=new name=2026-01-06-heating.txt
+time=2026-11-12T07:58:03.113+01:00 level=INFO msg=new name=2026-01-11-soup-recipe.md
+time=2026-11-12T07:58:03.113+01:00 level=INFO msg=new name=2026-01-19-dentist.txt
+time=2026-11-12T07:58:03.114+01:00 level=INFO msg=new name=2026-01-25-winter-terrace.txt
+time=2026-11-12T07:58:03.115+01:00 level=INFO msg=new name=2026-02-02-main-valve.txt
+time=2026-11-12T07:58:03.115+01:00 level=INFO msg=new name=2026-02-08-books.md
+time=2026-11-12T07:58:03.116+01:00 level=INFO msg=new name=2026-02-14-flowers.txt
+time=2026-11-12T07:58:03.117+01:00 level=INFO msg=new name=2026-02-21-bicycle.txt
+time=2026-11-12T07:58:03.117+01:00 level=INFO msg=new name=2026-02-28-tax.txt
+time=2026-11-12T07:58:03.118+01:00 level=INFO msg=new name=2026-03-04-cafe-lyon.txt
+time=2026-11-12T07:58:03.118+01:00 level=INFO msg=new name=2026-03-09-passport.txt
+time=2026-11-12T07:58:03.119+01:00 level=INFO msg=new name=2026-03-15-garden-plan.md
+time=2026-11-12T07:58:03.120+01:00 level=INFO msg=new name=2026-03-21-hedge.txt
+time=2026-11-12T07:58:03.120+01:00 level=INFO msg=new name=2026-03-28-gruen.txt
+time=2026-11-12T07:58:03.120+01:00 level=INFO msg=new name=2026-04-02-router.txt
+time=2026-11-12T07:58:03.121+01:00 level=INFO msg=new name=2026-04-07-bank.txt
+time=2026-11-12T07:58:03.122+01:00 level=INFO msg=new name=2026-04-11-seat-heights.txt
+time=2026-11-12T07:58:03.123+01:00 level=INFO msg=new name=2026-04-18-concert.txt
+time=2026-11-12T07:58:03.123+01:00 level=INFO msg=new name=2026-04-25-car.txt
+time=2026-11-12T07:58:03.123+01:00 level=INFO msg=new name=2026-05-01-hike.md
+time=2026-11-12T07:58:03.123+01:00 level=INFO msg=new name=2026-05-09-strasse.txt
+time=2026-11-12T07:58:03.124+01:00 level=INFO msg=new name=2026-05-14-beer-garden.txt
+time=2026-11-12T07:58:03.124+01:00 level=INFO msg=new name=2026-05-16-wasps.txt
+time=2026-11-12T07:58:03.125+01:00 level=INFO msg=new name=2026-05-23-terrace-boards.txt
+time=2026-11-12T07:58:03.126+01:00 level=INFO msg=new name=2026-05-30-birthday.txt
+time=2026-11-12T07:58:03.127+01:00 level=INFO msg=new name=2026-06-04-telescope.md
+time=2026-11-12T07:58:03.128+01:00 level=INFO msg=new name=2026-06-11-roof-cafe.txt
+time=2026-11-12T07:58:03.128+01:00 level=INFO msg=new name=2026-06-15-backup.txt
+time=2026-11-12T07:58:03.129+01:00 level=INFO msg=new name=2026-06-20-doctor.txt
+time=2026-11-12T07:58:03.130+01:00 level=INFO msg=new name=2026-06-27-pool.txt
+time=2026-11-12T07:58:03.131+01:00 level=INFO msg=new name=2026-07-03-hall-paint.txt
+time=2026-11-12T07:58:03.132+01:00 level=INFO msg=new name=2026-07-08-train.txt
+time=2026-11-12T07:58:03.133+01:00 level=INFO msg=new name=2026-07-12-ice-cream.txt
+time=2026-11-12T07:58:03.134+01:00 level=INFO msg=new name=2026-07-18-mosquitoes.txt
+time=2026-11-12T07:58:03.135+01:00 level=INFO msg=new name=2026-07-25-library-card.txt
+time=2026-11-12T07:58:03.136+01:00 level=INFO msg=new name=2026-08-02-spare-key.txt
+time=2026-11-12T07:58:03.137+01:00 level=INFO msg=new name=2026-08-09-tomatoes.txt
+time=2026-11-12T07:58:03.137+01:00 level=INFO msg=new name=2026-08-16-power-cut.txt
+time=2026-11-12T07:58:03.137+01:00 level=INFO msg=new name=2026-08-22-wine-bar.txt
+time=2026-11-12T07:58:03.138+01:00 level=INFO msg=new name=2026-08-30-bins.txt
+time=2026-11-12T08:05:40.318+01:00 level=INFO msg=search words=2 found=1
+time=2026-11-12T08:09:12.440+01:00 level=INFO msg=changed name=2026-08-09-tomatoes.txt
+time=2026-11-12T08:21:30.207+01:00 level=INFO msg=changed name=2026-08-30-bins.txt
+time=2026-11-12T08:22:02.911+01:00 level=INFO msg=search words=2 found=1
+time=2026-11-12T12:47:55.026+01:00 level=INFO msg=changed name=2026-01-25-winter-terrace.txt
+time=2026-11-12T12:49:18.733+01:00 level=INFO msg=changed name=2026-06-15-backup.txt
+time=2026-11-12T17:30:09.154+01:00 level=INFO msg=search words=1 found=2
+time=2026-11-12T17:31:44.802+01:00 level=INFO msg=changed name=2026-04-02-router.txt
+time=2026-11-12T19:40:21.569+01:00 level=INFO msg=search words=2 found=0
+time=2026-11-12T19:40:33.020+01:00 level=INFO msg=search words=1 found=3
+time=2026-11-12T19:40:41.377+01:00 level=INFO msg=search words=1 found=1

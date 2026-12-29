@@ -1,0 +1,22 @@
+# Private: your own notes, and the copy for trying things out
+/notes/
+/practice/
+/imported/
+*.db
+*.db-shm
+*.db-wal
+
+# Keys and passwords
+.env
+*.key
+cookies.txt
+
+# Made by programs, and made again at any time
+__pycache__/
+*.exe
+*.test
+*.pem
+/bin/
+/splitter/target/
+/big/
+/clients/show/target/

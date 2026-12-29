@@ -1,0 +1,134 @@
+# Aimee
+
+Stores notes and finds them again. It needs Python 3, Go 1.26.7 or newer and make. With Rust 1.85 or newer and Cargo it is faster. The tests need Rust, pytest and the folder `collection`.
+
+    make            build everything into bin/
+    make test       build and run all tests
+    make race       look for data races in the Go packages, needs a C compiler on Linux
+    make clean      delete bin/
+
+The first build fetches the libraries of the splitter from crates.io and the libraries for SQLite, PDF and the login through the Go proxy. Then:
+
+    mkdir notes
+    python3 aimee.py add The ladder is in the shed.
+    python3 aimee.py search "ladder and not cellar"
+
+Files from other programs (`.md`, `.csv`, `.ics`, `.pdf`) become notes, and no note is ever replaced:
+
+    bin/aimee-import notes samples/club.ics samples/minutes.pdf
+
+The first PDF file takes some seconds, because the library for it is translated into machine code at every start. It gets 256 MiB of memory, one minute, and no access to the disk. A scan has no text, and a file with a password is refused.
+
+Without Rust, `make bin/aimee-query bin/aimee-import bin/aimeed` is enough: Aimee then splits its texts in Python.
+
+`bin/aimeed` keeps the notes in a database, follows the folder of notes while it runs, and shows them in the browser, until Ctrl and C. Make a user first, then open http://127.0.0.1:8080:
+
+    bin/aimeed user noor
+    bin/aimeed
+
+Everybody sees only their own notes. The folder of notes belongs to one person, the only user or the one in `AIMEE_OWNER`. All others add their notes in the browser or through the interface. If a database is from the time before there were owners, its notes go to that person too. After five wrong passwords, the next attempt has to wait. A browser in which somebody has logged in before has a counter of its own.
+
+Programs get the same notes as JSON, with the cookie of a login:
+
+| Request | Answer |
+|---|---|
+| `GET /search?q=QUERY`, and `&by=newest` for the newest notes first | `200`, `{"query", "hits": [{"source", "title", "score", "excerpt"}]}`, at most 100 hits, the best first unless you ask for the newest |
+| `GET /notes/NAME` | `200`, `{"name", "title", "text"}` |
+| `POST /notes` with `{"title", "text"}` as `application/json` | `201`, `{"name"}`, and the address in `Location` |
+
+A request that does not work gets a status from 400 and `{"error"}`, with a `"position"` if there is a mistake in the query. New fields may be added at any time, so ignore those you do not know.
+
+    curl -c cookies.txt -d name=noor --data-urlencode 'password=...' http://127.0.0.1:8080/login
+    curl -b cookies.txt 'http://127.0.0.1:8080/search?q=ladder'
+    AIMEE_SESSION=... python3 clients/ask.py ladder not cellar
+
+A note that arrives over HTTP is only in the database and has no file. Its page has a button that deletes it, and the search page can then bring back the last note that you deleted, until you log out or `aimeed` stops. A note with a file goes when its file goes. Copy the database with `sqlite3 aimee.db ".backup copy.db"`, never with `cp` while the service runs. The settings are environment variables:
+
+| Variable | Meaning | If it is missing |
+|---|---|---|
+| `AIMEE_NOTES` | the folder of notes | `notes` |
+| `AIMEE_OWNER` | the user to whom the folder of notes belongs | the only user; with several, `aimeed` does not start |
+| `AIMEE_DB` | the file of the database, made if it is missing | `aimee.db` |
+| `AIMEE_PORT` | the port | `8080` |
+| `AIMEE_ADDRESS` | the address in the browser, such as `https://aimee.example`, if a program in front adds TLS | `http://127.0.0.1:` and the port |
+| `AIMEE_OIDC_ISSUER`, `AIMEE_OIDC_ID`, `AIMEE_OIDC_SECRET` | another service for the login, by OpenID Connect; register `/login/back` there | only the password |
+| `AIMEE_INTERVAL` | the time between two looks, such as `2s` or `1m` | `2s` |
+| `AIMEE_WORKERS` | how many notes are read at the same time | the number of CPUs |
+
+Keep secrets out of the environment where you can: `AIMEE_OIDC_SECRET_FILE` and `AIMEE_SYNC_KEY_FILE` name a file with the secret and take the place of the variable without `_FILE`. A link in the folder of notes that leads out of it is not followed.
+
+`docs/threats.md` says what Aimee withstands, with a test for each point, and what it does not. `SECURITY.md` says where to report a hole. The database is readable for its own account only, but it is not encrypted: encrypt the disk and the copies.
+
+`deploy/aimeed.service` runs it as a service under systemd, and `deploy/fence.conf` takes away the rights that it does not need. The fence allows connections on this computer only, so a login through another service also needs `IPAddressAllow=` with the addresses of that service.
+
+## Other assistants, and reminders
+
+`bin/aimee-mcp` lets an assistant search in the notes of one user and read them, through the Model Context Protocol. The assistant starts it by itself and gives it two settings: `AIMEE_DB`, the database (start `bin/aimeed` once before), and `AIMEE_OWNER`, the user. It has two tools, `search` and `read_note`, and opens the database only for reading. Everything that an assistant reads goes to its model, which may run on somebody else's computer.
+
+`bin/aimee-remind FOLDER DAYS` prints the dates in a folder of notes that come within so many days:
+
+    bin/aimee-remind notes 14
+
+It knows `2026-07-20`, `12 June` and `12 June 2026`.
+
+`agent/` holds a small agent for practice and its tools. `AGENTS.md` has the rules for every agent that works on this code, `tasks/` the tasks that one has done.
+
+## Two devices
+
+`bin/aimee-sync` keeps the folders of notes on two devices alike, even if one of them had no network for a while. One device waits, the other one connects:
+
+    AIMEE_DEVICE=workshop AIMEE_SYNC_KEY=... bin/aimee-sync serve
+    AIMEE_DEVICE=train AIMEE_SYNC_KEY=... bin/aimee-sync once https://workshop.example
+    AIMEE_DEVICE=train AIMEE_SYNC_KEY=... bin/aimee-sync follow https://workshop.example
+
+| Variable | Meaning | If it is missing |
+|---|---|---|
+| `AIMEE_DEVICE` | the name of this device, letters a to z and digits | it does not start |
+| `AIMEE_SYNC_KEY`, or a file in `AIMEE_SYNC_KEY_FILE` | a secret of at least 20 characters, the same on all devices | it does not start |
+| `AIMEE_NOTES` | the folder of notes, which must exist | `notes` |
+| `AIMEE_SYNC_PORT` | the port for `serve`, on this computer only; a program in front brings TLS | `8070` |
+| `AIMEE_INTERVAL` | the time between two exchanges with `follow` | `2s` |
+
+If a note was changed on both sides, one text keeps the name. The other one becomes a note of its own, with `-conflict-`, the device and a number in its name. Join them by hand and delete the copy. To know what is new, `aimee-sync` keeps a journal in the hidden folder `.aimee-sync` beside the notes, with their texts.
+
+- The folder belongs to one person, and so does the key: whoever has it reads and changes every note in the folder. Several people need several folders and keys.
+- Every device needs a name of its own, for good. If you restore a folder from a backup or copy it to another device, choose a name that was never used.
+- Run only one `aimee-sync` for a folder at a time.
+- Deletions travel too, so this is no backup.
+- Notes that were added in the browser are only in the database and stay on their device. So do files that are not `.txt` or `.md`, not in UTF-8, or larger than 1 MB.
+- Names that differ only in upper and lower case are two notes on Linux and one on Windows and macOS. Avoid them.
+
+## Without make, and the packages
+
+Without make, on Windows for example, these commands build the same programs. Then copy `splitter/target/release/splitter.dll` to `bin/splitter.so`:
+
+    go build -trimpath -o bin/ ./cmd/aimee-query
+    go build -trimpath -o bin/ ./cmd/aimee-import
+    go build -trimpath -o bin/ ./cmd/aimeed
+    go build -trimpath -o bin/ ./cmd/aimee-sync
+    go build -trimpath -o bin/ ./cmd/aimee-mcp
+    go build -trimpath -o bin/ ./cmd/aimee-remind
+    cargo build --release --locked --manifest-path splitter/Cargo.toml
+
+The packages in Go, from the outside to the inside. An import only leads down this table. The packages `core`, `document` and `query` are the inside: they know neither the web nor a database, and a test in `core` checks that. Why it is so stands in `docs/decisions/`.
+
+| Package | What it knows, and nobody else |
+|---|---|
+| `cmd/...` | the settings, and how the parts are put together |
+| `web`, `api` | pages and cookies; the form of the JSON |
+| `store/sqlite`, `store/memory` | two places for notes: a database with its tables, SQL and transactions, which keeps the users too, and the memory of the program, for tests |
+| `importer`, `reader`, `watch` | the formats of other programs; how files are read; how a change in the folder is noticed |
+| `login` | what a user is, how a password is checked, and which passwords are too well known; it knows nothing about notes |
+| `secret` | where a key or password comes from |
+| `core` | everything that Aimee does with notes: adding, removing, the ways to search. Every question names an owner. `core.Notes` says what it expects of a place for notes, and `store/storetest` checks it |
+| `document` | the states of a document, and the rules for titles and file names |
+| `pdf` | which library reads PDF files, and what it may do |
+| `query` | the query language and what counts as a word |
+| `remind` | which dates a text names, and which of them are due |
+| `sync` | when a change is new, old or in conflict, and what then stands in a note. It imports nothing of the rest. `sync/folder` knows its files, `sync/wire` its form in HTTP |
+
+`api` and `web` ask the core and import neither of the two places. `cmd/aimeed` chooses the database. A new place for notes needs a test of a few lines that calls `storetest.Test`. A new way to search is a function of the type `core.Way`, a new kind of file one line in `formats` in the package `importer`, and a new kind of node in the query language needs a method in every `query.Visitor`.
+
+A document goes through the states `new`, `read`, `indexed` and `searchable`, or ends in `failed`. A forbidden step stops the program, because it is a mistake in the code.
+
+Aimee is an example from the book "Art of Coding".

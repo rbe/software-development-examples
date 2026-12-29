@@ -1,0 +1,10 @@
+package importer
+
+func property(line string) (name, value string) {
+	if idx := strings.Index(line, ":"); idx == -1 {
+		return "", ""
+	}
+	name = strings.ToUpper(line[:idx])
+	value = line[idx+1:]
+	return name, value
+}

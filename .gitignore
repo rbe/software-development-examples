@@ -1,7 +1,7 @@
 # your own notes stay on your machine
 notes/
-notes.txt
-!functions-and-lists/notes.txt
+first-program/notes.txt
+building-blocks/notes.txt
 __pycache__/
 .venv/
 target/

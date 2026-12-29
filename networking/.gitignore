@@ -1,0 +1,17 @@
+# Private: your own notes, and the copy for trying things out
+/notes/
+/practice/
+
+# Keys and passwords
+.env
+*.key
+
+# Made by programs, and made again at any time
+__pycache__/
+*.exe
+*.test
+/bin/
+/splitter/target/
+/clients/show/target/
+*.pem
+/big/

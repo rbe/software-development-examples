@@ -1,0 +1,16 @@
+Goal: Write one small Go function for the package importer.
+
+func property(line string) (name, value string)
+
+It takes one line of a calendar file apart.
+
+Rules:
+1. value is everything after the first colon.
+2. name is everything before the first colon or semicolon, in capital letters. What stands between a semicolon and the colon is not returned.
+3. A line without a colon gives two empty texts.
+
+Examples:
+property("SUMMARY:Train: Lyon") gives "SUMMARY", "Train: Lyon"
+property("DTSTART;TZID=Europe/Berlin:20260514T190000") gives "DTSTART", "20260514T190000"
+
+Use only the standard library. Answer with the complete file, package importer, without explanation.

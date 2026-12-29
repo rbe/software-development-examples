@@ -1,0 +1,121 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+)
+
+type Note struct {
+	Date  string
+	Title string
+	Text  string
+}
+
+func Markdown(text string) (Note, error) {
+	lines := strings.Split(text, "\n")
+	var frontMatterStart, frontMatterEnd int
+	var title, dateStr string
+
+	// Rule 1: Find front matter boundaries
+	for i, line := range lines {
+		if line == "---" {
+			if frontMatterStart == 0 {
+				frontMatterStart = i
+			} else {
+				frontMatterEnd = i
+				break
+			}
+		}
+	}
+
+	// Rule 7: Check if second --- is missing
+	if frontMatterStart == 0 || frontMatterEnd == 0 {
+		return Note{}, errors.New("missing closing front matter delimiter")
+	}
+
+	// Rule 2: Parse front matter
+	frontMatterLines := lines[frontMatterStart+1 : frontMatterEnd]
+	for _, line := range frontMatterLines {
+		if strings.Contains(line, ":") {
+			parts := strings.SplitN(line, ":", 2)
+			key := strings.TrimSpace(parts[0])
+			value := strings.TrimSpace(parts[1])
+
+			// Rule 3: Remove surrounding double quotes if present
+			if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+				value = value[1 : len(value)-1]
+			}
+
+			switch key {
+			case "title":
+				title = value
+			case "date":
+				dateStr = value
+			}
+		}
+	}
+
+	// Rule 7: Validate date format and existence
+	if dateStr != "" {
+		_, err := time.Parse("2006-01-02", dateStr)
+		if err != nil {
+			return Note{}, fmt.Errorf("invalid date format: %s", dateStr)
+		}
+	}
+
+	// Rule 4: Determine title if not present in front matter
+	if title == "" {
+		bodyLines := lines[frontMatterEnd+1:]
+		for _, line := range bodyLines {
+			trimmed := strings.TrimSpace(line)
+			if trimmed != "" {
+				// Remove leading # and spaces
+				title = strings.TrimLeft(trimmed, "# ")
+				break
+			}
+		}
+	}
+
+	// Rule 5: Extract body text
+	bodyLines := lines[frontMatterEnd+1:]
+	var textLines []string
+	for _, line := range bodyLines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" {
+			textLines = append(textLines, line)
+		}
+	}
+
+	// Rule 6: Handle \r\n (already handled by strings.Split on \n, but ensure no trailing empty lines from \r)
+	// Since we split by \n, a trailing \r would create an empty string at the end if the file ends with \r\n
+	// We need to ensure we don't include empty lines at start and end
+	if len(textLines) > 0 {
+		// Remove leading empty lines
+		for i, l := range textLines {
+			if strings.TrimSpace(l) != "" {
+				textLines = textLines[i:]
+				break
+			}
+		}
+		// Remove trailing empty lines
+		for i := len(textLines) - 1; i >= 0; i-- {
+			if strings.TrimSpace(textLines[i]) != "" {
+				textLines = textLines[:i+1]
+				break
+			}
+		}
+	}
+
+	text := strings.Join(textLines, "\n")
+
+	return Note{
+		Date:  dateStr,
+		Title: title,
+		Text:  text,
+	}, nil
+}

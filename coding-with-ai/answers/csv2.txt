@@ -1,0 +1,122 @@
+package main
+
+import (
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+)
+
+type Note struct {
+	Date  string
+	Title string
+	Text  string
+}
+
+func CSV(text string) ([]Note, error) {
+	reader := csv.NewReader(strings.NewReader(text))
+	reader.FieldsPerRecord = -1
+	reader.TrimLeadingSpace = true
+
+	var notes []Note
+	lineNum := 0
+
+	for {
+		lineNum++
+		record, err := reader.Read()
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			return nil, fmt.Errorf("line %d: %w", lineNum, err)
+		}
+
+		if len(record) == 0 {
+			continue
+		}
+
+		dateIdx, titleIdx, textIdx := findIndices(record)
+		if dateIdx == -1 || titleIdx == -1 || textIdx == -1 {
+			return nil, fmt.Errorf("line %d: missing required column", lineNum)
+		}
+
+		date := strings.TrimSpace(record[dateIdx])
+		title := strings.TrimSpace(record[titleIdx])
+		text := strings.TrimSpace(record[textIdx])
+
+		if date != "" {
+			if !isValidDate(date) {
+				return nil, fmt.Errorf("line %d: invalid date format '%s'", lineNum, date)
+			}
+		}
+
+		notes = append(notes, Note{
+			Date:  date,
+			Title: title,
+			Text:  text,
+		})
+	}
+
+	return notes, nil
+}
+
+func findIndices(record []string) (dateIdx, titleIdx, textIdx int) {
+	dateIdx = -1
+	titleIdx = -1
+	textIdx = -1
+
+	for i, col := range record {
+		colLower := strings.ToLower(strings.TrimSpace(col))
+		if colLower == "date" {
+			dateIdx = i
+		} else if colLower == "title" {
+			titleIdx = i
+		} else if colLower == "text" {
+			textIdx = i
+		}
+	}
+
+	return dateIdx, titleIdx, textIdx
+}
+
+func isValidDate(date string) bool {
+	matched, _ := regexp.MatchString(`^\d{4}-\d{2}-\d{2}$`, date)
+	if !matched {
+		return false
+	}
+	parts := strings.Split(date, "-")
+	year, _ := strconv.Atoi(parts[0])
+	month, _ := strconv.Atoi(parts[1])
+	day, _ := strconv.Atoi(parts[2])
+
+	if month < 1 || month > 12 {
+		return false
+	}
+	if day < 1 || day > 31 {
+		return false
+	}
+
+	switch month {
+	case 2:
+		if year%400 == 0 || (year%4 == 0 && year%100 != 0) {
+			if day > 29 {
+				return false
+			}
+		} else {
+			if day > 28 {
+				return false
+			}
+		}
+	case 4, 6, 9, 11:
+		if day > 30 {
+			return false
+		}
+	}
+
+	return true
+}
+
+import "io"
+import "strconv"

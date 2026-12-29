@@ -1,0 +1,11 @@
+{{template "top" .}}
+{{template "menu" .}}
+<main>
+  <h1>{{.Note.Title}}</h1>
+  <p class="text">{{.Note.Text}}</p>
+  <form action="/note/{{.Note.Name}}/delete" method="post">
+    <button>Delete this note</button>
+  </form>
+</main>
+</body>
+</html>

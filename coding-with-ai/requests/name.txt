@@ -1,0 +1,26 @@
+Goal: Write one Go function for the package importer.
+
+func FileName(note Note) string
+
+It makes a file name from the date and the title of a note.
+
+Material: the type is already there. Do not declare it again:
+
+type Note struct {
+	Date  string // like 2026-05-14, or "" if there is none
+	Title string
+	Text  string
+}
+
+Rules:
+1. Turn the title into small letters. Each run of characters that are neither letters nor digits becomes one hyphen. There is no hyphen at the start or end.
+2. Letters of other languages, such as é, are letters.
+3. Cut the title to 60 characters at most, and never inside a character. After that, there is still no hyphen at the end.
+4. If nothing is left of the title, use "note".
+5. If there is a date, it stands in front, with a hyphen. The name ends with .txt
+
+Examples:
+"2026-05-14", "Book club" gives 2026-05-14-book-club.txt
+"", "../../secret" gives secret.txt
+
+Use only the standard library. Answer with the complete file, package importer, without explanation.

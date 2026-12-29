@@ -43,6 +43,7 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 | [`secure-programs`](secure-programs) | Security: programs that withstand attacks | `make`, then `make test` and `make race`; make users with `bin/aimeed user juna`, then `AIMEE_OWNER=juna bin/aimeed`; the small programs: `go run parts/certificate.go`, `cargo run --manifest-path parts/sign/Cargo.toml -- new juna`, `python3 parts/backup.py new secrets/backup.key` with the library `cryptography` |
 | [`understanding-ai`](understanding-ai) | How a language model works | Start with `python3 wordmodel.py collection` and, with llama-server running, `python3 next_token.py TEXT` |
 | [`semantic-search`](semantic-search) | Semantic search: searching by meaning | `make`, then `make test`; fetch the model with `python3 embed/fetch.py models/granite-278m.gguf` and start, each in its own terminal, `llama-server -m models/granite-278m.gguf --alias granite-278m --embedding --port 8091`, `python3 embed/service.py` and `AIMEE_NOTES=collection AIMEE_EMBED=http://127.0.0.1:8060 bin/aimeed` |
+| [`answers-with-sources`](answers-with-sources) | Retrieval (RAG): answers with sources | `make`, then `make test`; start the search by meaning as in `semantic-search`, then `llama-server -m MODEL.gguf --port 8090 -c 8192 -np 2 --cache-ram 0 --reasoning off` and `AIMEE_NOTES=collection AIMEE_EMBED=http://127.0.0.1:8060 AIMEE_CHAT=http://127.0.0.1:8090/v1 bin/aimeed` |
 | [`ai-agents`](ai-agents) | AI agents that work on their own | `make`, then `make test`; `bin/aimee-remind collection 60 2026-06-01`; `AIMEE_DB=practice.db AIMEE_OWNER=juna bin/aimee-mcp`; the fence: `python3 agent/fence.py go test ./trials/escape`; with a model on port 8090: `python3 agent/look.py collection "Who has the spare key?"` |
 
 ## Test them
@@ -50,3 +51,7 @@ Most programs belong to Aimee, the memory for your notes that grows through the 
 `python3 test.py` runs the programs of all chapters and compares the results with the book. `python3 test.py first-program` tests one chapter. A chapter is skipped if you do not have its language yet. GitHub runs the tests on Linux, macOS and Windows after every change.
 
 The programs come from the repository of the book. To change one, change it there.
+
+## License
+
+The programs are under the [MIT license](LICENSE): use them, change them, and keep the notice. The text of the book is not part of it.

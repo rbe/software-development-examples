@@ -38,14 +38,14 @@ with tempfile.TemporaryDirectory() as temporary:
     check("mean.py", "average 19.4\n", run(copy, sys.executable, "mean.py").stdout)
     check("deck.py", DECK, run(copy, sys.executable, "deck.py").stdout)
     if shutil.which("gfortran"):
-        run(copy, "gfortran", "-std=legacy", "-o", "mean-f", "mean.f")
-        check("mean.f", " AVERAGE  19.4\n", run(copy, "./mean-f", stdin=cards).stdout)
-        check("mean.f with a point", " AVERAGE  19.3\n", run(copy, "./mean-f", stdin=pointed).stdout)
+        run(copy, "gfortran", "-std=legacy", "-o", "mean-f.exe", "mean.f")
+        check("mean.f", " AVERAGE  19.4\n", run(copy, str(copy / "mean-f.exe"), stdin=cards).stdout)
+        check("mean.f with a point", " AVERAGE  19.3\n", run(copy, str(copy / "mean-f.exe"), stdin=pointed).stdout)
     if shutil.which("cobc"):
-        run(copy, "cobc", "-x", "-o", "mean-cob", "mean.cob")
-        check("mean.cob", "AVERAGE 19.4\n", run(copy, "./mean-cob").stdout)
+        run(copy, "cobc", "-x", "-o", "mean-cob.exe", "mean.cob")
+        check("mean.cob", "AVERAGE 19.4\n", run(copy, str(copy / "mean-cob.exe")).stdout)
         (copy / "cards.txt").write_text(pointed, encoding="utf-8")
-        check("mean.cob with a point", "AVERAGE 25.9\n", run(copy, "./mean-cob").stdout)
+        check("mean.cob with a point", "AVERAGE 25.9\n", run(copy, str(copy / "mean-cob.exe")).stdout)
         (copy / "cards.txt").write_text(cards, encoding="utf-8")
     if shutil.which("bwbasic"):
         check("mean.bas", True, "AVERAGE 19.4" in run(copy, "bwbasic", "mean.bas").stdout)

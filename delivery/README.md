@@ -207,7 +207,7 @@ On the server, in the folder `aimee`:
 
 ## Delivered by a pipeline
 
-`.gitea/workflows/deliver.yaml` tests every change that reaches the Git server, and delivers those on `main`. It only calls commands that also work by hand:
+`.gitea/workflows/deliver.yaml` tests every change that reaches the Git server, and delivers those on `main`. A push to a branch with an open pull request starts two jobs: one tests the branch, the other the branch merged into `main`. The workflow only calls commands that also work by hand:
 
 | Command | What it does |
 |---|---|

@@ -39,3 +39,6 @@ cpu.out
 /parts/built
 /splitter/split
 /splitter/split-*
+/rides-c
+/rides_fixed
+/trials/target/

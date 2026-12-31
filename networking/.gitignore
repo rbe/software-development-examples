@@ -15,3 +15,20 @@ __pycache__/
 /clients/show/target/
 *.pem
 /big/
+
+# Left over from the experiments of earlier chapters
+/splitter/split
+/splitter/split-*
+*.o
+*.so
+/parts/show
+/parts/show-lib
+/parts/careless
+/parts/built
+*.s
+cpu.out
+/grid
+/title-go
+/title-rs
+/rides-c
+/rides_fixed

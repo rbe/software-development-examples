@@ -43,3 +43,10 @@ cpu.out
 /parts/built
 /splitter/split
 /splitter/split-*
+/rides-c
+/rides_fixed
+/clients/show/target/
+/trials/target/
+/workshop/
+/train/
+/copies/

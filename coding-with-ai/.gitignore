@@ -9,8 +9,6 @@
 # Made by programs, and made again at any time
 __pycache__/
 *.exe
-/splitter/split
-/splitter/split-*
 /bin/
 
 # Left over from the experiments of earlier chapters
@@ -27,3 +25,16 @@ cpu.out
 /parts/built
 /splitter/split
 /splitter/split-*
+/splitter/target/
+/big/
+*.test
+/rides-c
+/rides_fixed
+*.key
+/clients/show/target/
+*.pem
+*.db
+*.db-shm
+*.db-wal
+/trials/target/
+cookies.txt

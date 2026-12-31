@@ -1,15 +1,21 @@
 # Starts the servers that Aimee asks, one after the other, and stops them all with Ctrl and C:
 # python3 servers.py [LANGUAGE-MODEL.gguf]. What they say goes into models/PORT.log.
+# The ports come from the settings AIMEE_MODEL, AIMEE_EMBED_PORT and, for the language model, AIMEE_CHAT.
+import os
 import subprocess
 import sys
 import time
+from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
-SERVERS = [
-    ("8091", "/health", ["llama-server", "-m", "models/granite-278m.gguf", "--alias", "granite-278m", "--embedding", "--port", "8091"]),
-    ("8060", "/model", [sys.executable, "embed/service.py"]),
-]
-LANGUAGE = ("8090", "/health", ["llama-server", "--port", "8090", "-c", "8192", "-np", "2", "--cache-ram", "0", "--reasoning", "off", "-m"])
+
+def port_of(setting: str, usual: str) -> str:
+    return str(urlsplit(os.environ.get(setting, usual)).port)
+
+
+VECTORS = port_of("AIMEE_MODEL", "http://127.0.0.1:8091")
+SERVICE = os.environ.get("AIMEE_EMBED_PORT", "8060")
+LANGUAGE = port_of("AIMEE_CHAT", "http://127.0.0.1:8090/v1")
 
 opener = build_opener(ProxyHandler({}))  # these servers are on this computer
 
@@ -35,7 +41,13 @@ def start(port: str, path: str, command: list[str], running: list[subprocess.Pop
 
 
 def main() -> None:
-    chosen = SERVERS if len(sys.argv) < 2 else [*SERVERS, (*LANGUAGE[:2], [*LANGUAGE[2], sys.argv[1]])]
+    chosen = [
+        (VECTORS, "/health", ["llama-server", "-m", "models/granite-278m.gguf", "--alias", "granite-278m", "--embedding", "--port", VECTORS]),
+        (SERVICE, "/model", [sys.executable, "embed/service.py"]),
+    ]
+    if len(sys.argv) > 1:
+        options = ["-c", "8192", "-np", "2", "--cache-ram", "0", "--reasoning", "off"]
+        chosen.append((LANGUAGE, "/health", ["llama-server", "-m", sys.argv[1], "--port", LANGUAGE, *options]))
     running: list[subprocess.Popen] = []
     try:
         for server in chosen:

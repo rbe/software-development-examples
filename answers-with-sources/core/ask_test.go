@@ -98,6 +98,27 @@ func TestAtMostFiveNotes(t *testing.T) {
 	}
 }
 
+// The page shows early what Fitting finds. Without a date in the question, the model gets the same notes.
+func TestFittingFindsWhatTheModelGets(t *testing.T) {
+	notes := map[string]string{"x.txt": "Nothing"}
+	for i := range 9 {
+		notes[fmt.Sprintf("2026-07-0%d-key.txt", i+1)] = door
+	}
+	aimee, model, _ := asking(t, notes)
+	hits, err := aimee.Fitting(noor, "Who has the key?")
+	if err != nil || len(hits) != 5 || model.Asked != 0 {
+		t.Fatalf("%d notes, the model was asked %d times, %v", len(hits), model.Asked, err)
+	}
+	if _, err := aimee.Ask(t.Context(), noor, "Who has the key?"); err != nil {
+		t.Fatal(err)
+	}
+	for i, note := range model.Got {
+		if hits[i].Source != note.Name {
+			t.Errorf("place %d: the page shows %s, the model got %s", i+1, hits[i].Source, note.Name)
+		}
+	}
+}
+
 func TestTheModelSearchesByDate(t *testing.T) {
 	notes := map[string]string{"2026-05-01-key.txt": door, "2026-07-01-key.txt": door, "2026-07-02-pool.txt": "Pool\n\nClosed.", "x.txt": "Nothing"}
 	for _, c := range []struct{ wish, query, first string }{

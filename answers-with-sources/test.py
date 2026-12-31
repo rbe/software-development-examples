@@ -177,16 +177,12 @@ def servers(folder):
     for _ in range(3):
         with socket.create_server(("127.0.0.1", 0)) as free:
             ports.append(str(free.getsockname()[1]))
-    path = folder / "servers.py"
-    text = path.read_text(encoding="utf-8")
-    for old, new in zip(("8091", "8060", "8090"), ports):
-        text = text.replace(old, new)
-    path.write_text(text, encoding="utf-8")
     (folder / "models").mkdir(exist_ok=True)
     llama = folder / "models" / "llama-server"
     llama.write_text(f"#!/bin/sh\nwhile [ \"$1\" != --port ]; do shift; done\nexec {sys.executable} embed/standin.py $2\n", encoding="utf-8")
     llama.chmod(0o755)
-    here = {"PATH": f"{folder / 'models'}:{os.environ['PATH']}", "AIMEE_MODEL": f"http://127.0.0.1:{ports[0]}", "AIMEE_EMBED_PORT": ports[1]}
+    here = {"PATH": f"{folder / 'models'}:{os.environ['PATH']}", "AIMEE_MODEL": f"http://127.0.0.1:{ports[0]}",
+            "AIMEE_EMBED_PORT": ports[1], "AIMEE_CHAT": f"http://127.0.0.1:{ports[2]}/v1"}
     program = Program(folder, "Ctrl and C", sys.executable, "servers.py", "MODEL.gguf", **here)
     check("servers.py starts three", [f"Port {port} answers.\n" for port in ports], program.lines()[:3])
     again = run(folder, sys.executable, "servers.py", **here)

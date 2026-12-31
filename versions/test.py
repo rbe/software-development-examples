@@ -113,6 +113,43 @@ def merges(folder):
     check("and broken", True, "NameError: name 'SINGLE' is not defined" in called.stderr)
 
 
+def remote(above):
+    """A bare copy as the remote, a second person, a refused push and a rebase."""
+    ours, theirs = above / "festival", above / "helper"
+    check("festival", "festival: 24 commits\n", run(above, sys.executable, str(HERE / "history.py"), "festival").stdout)
+    git(above, "clone", "--bare", "festival", "festival.git")
+    git(ours, "remote", "add", "origin", "../festival.git")
+    check("push -u", 0, run(ours, "git", "push", "-u", "origin", "main").returncode)
+    git(above, "clone", "festival.git", "helper")
+    replace(theirs / "README.md", "sold tickets.\n", "sold tickets.\nThe drum stands next to the cake.\n")
+    git(theirs, "commit", "-a", "-m", "README: where the drum stands")
+    check("the first push", 0, run(theirs, "git", "push").returncode)
+    replace(ours / "raffle.py", "PRIZES = 14", "PRIZES = 15")
+    git(ours, "commit", "-a", "-m", "One more prize")
+    check("the second push is refused", True, "[rejected]" in run(ours, "git", "push").stderr)
+    before = git(ours, "rev-parse", "HEAD")
+    git(ours, "fetch")
+    git(ours, "rebase", "origin/main")
+    check("the rebase makes a new commit", True, before != git(ours, "rev-parse", "HEAD"))
+    check("one straight line", ["One more prize", "README: where the drum stands", "README: thank the helpers"],
+          git(ours, "log", "--format=%s", "-3").splitlines())
+    check("no merge", "", git(ours, "log", "--merges", "--oneline"))
+    check("now the push works", 0, run(ours, "git", "push").returncode)
+    git(theirs, "pull")
+    check("both have the same commit", git(ours, "rev-parse", "HEAD"), git(theirs, "rev-parse", "HEAD"))
+
+    replace(ours / "raffle.py", "seed=2026", "seed=2027")
+    git(ours, "stash")
+    check("stash: clean", "", git(ours, "status", "--short"))
+    git(ours, "stash", "pop")
+    check("stash pop: back", "M raffle.py", git(ours, "status", "--short"))
+    git(ours, "switch", "-c", "idea")
+    git(ours, "commit", "-a", "-m", "Another seed")
+    git(ours, "switch", "main")
+    check("branch -d refuses", True, "not fully merged" in run(ours, "git", "branch", "-d", "idea").stderr)
+    check("branch -D deletes", 0, run(ours, "git", "branch", "-D", "idea").returncode)
+
+
 if importlib.util.find_spec("pytest") is None or not shutil.which("git"):
     print("skipped: pytest or git is missing")
     sys.exit(77)
@@ -128,4 +165,5 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         check(name, f"{name}: 24 commits\n", run(above, sys.executable, str(HERE / "history.py"), name).stdout)
     raffle(above / "raffle")
     merges(above / "practice-raffle")
+    remote(above)
 sys.exit(f"{len(failures)} failed" if failures else 0)

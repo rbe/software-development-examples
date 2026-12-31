@@ -1,0 +1,22 @@
+{{define "top"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{{end}}
+
+{{define "menu"}}
+<header>
+  <nav aria-label="Aimee">
+    <a href="/">Search</a>
+    <a href="/new">New note</a>
+  </nav>
+  <form action="/logout" method="post">
+    <button>Log out {{.User}}</button>
+  </form>
+</header>
+{{end}}

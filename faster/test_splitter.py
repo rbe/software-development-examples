@@ -1,10 +1,26 @@
-"""The splitter in Rust must find the same words as the Python version. Build it first: make"""
+"""The two splitters in Rust must find the same words as the Python version. Build them first: make"""
+import subprocess
 import sys
 import unicodedata
+from pathlib import Path
+from shutil import which
 
 import pytest
 
 import text
+from notes import read_folder
+
+HERE = Path(__file__).parent
+
+
+def test_program_finds_the_same_words():
+    program = which(HERE / "bin" / "split")
+    assert program, "bin/split is missing: run make first"
+    notes, _ = read_folder(HERE / "collection")
+    assert len(notes) == 40
+    for name, note in notes.items():
+        result = subprocess.run([program], input=note, capture_output=True, encoding="utf-8")
+        assert result.stdout.split() == text.python_split(note), name
 
 
 def test_library_is_used():

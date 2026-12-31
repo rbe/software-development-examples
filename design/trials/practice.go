@@ -1,3 +1,5 @@
+//go:build ignore
+
 // practice runs the identity provider for practice and prints every request that it gets.
 package main
 

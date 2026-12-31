@@ -1,13 +1,20 @@
 import sys
 
 
+class PriceError(ValueError):
+    pass
+
+
 def parse_price(text):
-    # Raises ValueError if the text is not a whole number.
-    return int(text)
+    # Raises ValueError if the text is not a price in whole euros.
+    price = int(text)
+    if price < 0:
+        raise PriceError(f"a price cannot be {price}")
+    return price
 
 
 def maybe_price(text):
-    # The price, or None if the text is not a whole number.
+    # The price, or None if the text is not a price.
     try:
         return parse_price(text)
     except ValueError:

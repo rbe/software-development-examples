@@ -1,4 +1,4 @@
-"""`make`, then `make test` and `make race`; in two terminals, with the settings from the chapter: `bin/aimee-sync serve` and `bin/aimee-sync once http://127.0.0.1:8070`; the small programs: `python3 trials/jobs.py`, `python3 trials/kept.py`, `python3 trials/line.py 8071 127.0.0.1:8070 answer`, `rustc --edition 2024 clients/deliver.rs`, `python3 clients/peek.py NAME`"""
+"""`make`, then `make test` and `make race`; in two terminals, with the settings from the chapter: `bin/aimee-sync serve` and `bin/aimee-sync once http://127.0.0.1:8070`; the small programs: `python3 trials/jobs.py`, `python3 trials/kept.py`, `python3 trials/line.py 8071 127.0.0.1:8070 answer`, `python3 trials/inbox.py 8095`, `python3 trials/retry_ai.py URL NOTE` (needs `requests`), `rustc --edition 2024 clients/deliver.rs`, `python3 clients/peek.py NAME`"""
 import json
 import os
 import shutil
@@ -181,6 +181,23 @@ def clocks(folder):
     check("cp -u", "first change\n", (folder / "two" / "note.txt").read_text(encoding="utf-8"))
 
 
+def retries(folder):
+    """Part D: the function of an AI repeats a note whose answer was lost, and the server keeps it twice."""
+    if find_spec("requests") is None:
+        print("no library requests, so trials/retry_ai.py was not tried")
+        return
+    for fault, often, status, kept in (("answer", "1", 0, 2), ("answer", "9", 1, 4), ("request", "1", 0, 1)):
+        inbox = Program(folder, "", sys.executable, "trials/inbox.py", "8095")
+        line = Program(folder, "", sys.executable, "trials/line.py", "8096", "127.0.0.1:8095", fault, often)
+        time.sleep(1)
+        try:
+            result = run(folder, sys.executable, "trials/retry_ai.py", "http://127.0.0.1:8096/notes", "Bellows checked.")
+        finally:
+            line.stop()
+            log = inbox.stop()
+        check(f"retry_ai.py, {fault} lost {often} times", (status, kept), (result.returncode, len(log.splitlines())))
+
+
 def replaced(folder, path, old, new, words):
     """The change must turn the test red."""
     path = folder / path
@@ -196,6 +213,7 @@ def faults(folder):
     replaced(folder, "sync/change.go", "if loser.Deleted || loser.same(winner) {", "if true {", "is lost")
     replaced(folder, "sync/replica.go", "if mine.Covers(change.State) {", "if false {", "TestAChangeDeliveredTwiceHasOneEffect")
     replaced(folder, "sync/version.go", "(s.ID == other.ID || !other.Version.Includes(s.Version))", "true", "TestABadLine")
+    replaced(folder, "sync/version.go", "if v[device] < time {", "if v[device] > time {", "TestIncludes")
     replaced(folder, "sync/version.go", "return a.Device < b.Device", "return false", "TestMergeGivesTheSameOnBothSides")
 
 
@@ -221,6 +239,7 @@ with tempfile.TemporaryDirectory() as temporary:
     post_twice(folder)
     devices(folder)
     clocks(folder)
+    retries(folder)
     check("jobs.py", " 0 s: organ.txt, and the worker dies\n 5 s: piano.txt\n10 s: nothing to do\n31 s: organ.txt\n3 printed, 2 stored\n",
           run(folder, sys.executable, "trials/jobs.py").stdout)
     check("kept.py", "at first: ['bellows.txt'] ['bellows.txt'] 81eee985\nchanged:  [] [] 55b49553\n"

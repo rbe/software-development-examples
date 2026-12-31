@@ -1,0 +1,38 @@
+--- a/core/aimee.go
++++ b/core/aimee.go
+@@ -4,11 +4,7 @@
+ 
+ import (
+ 	"errors"
+-	"fmt"
+-	"io/fs"
+-	"strings"
+ 	"time"
+-	"unicode/utf8"
+ 
+ 	"example.org/aimee/document"
+ )
+@@ -38,22 +34,7 @@
+ // Add stores a new note under today's date and its title, and returns its name.
+ // It never replaces a note. The error is Refused if the note breaks a rule.
+ func (a *Aimee) Add(title, text string) (string, error) {
+-	title, err := document.CleanTitle(title)
+-	if err != nil {
+-		return "", Refused(err.Error())
+-	}
+-	if !utf8.ValidString(text) {
+-		return "", Refused("the text is not in UTF-8")
+-	}
+-	first := document.FileName(a.clock().Format("2006-01-02"), title)
+-	name := first
+-	for number := 2; ; number++ {
+-		err := a.Restore(Note{name, title, text})
+-		if !errors.Is(err, fs.ErrExist) {
+-			return name, err
+-		}
+-		name = fmt.Sprintf("%s-%d.txt", strings.TrimSuffix(first, ".txt"), number)
+-	}
++	return "", nil // your turn
+ }
+ 
+ // Remove deletes a note without a file and returns what it was. The errors are those of Remover.

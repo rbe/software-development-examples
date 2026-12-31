@@ -170,6 +170,16 @@ def parts(folder):
     for name, expected in (("answers", "The ladder is in the shed.\n" * 3 + "paid for: 1\n"),
                            ("label", "Wooden train\n42 parts\n"), ("labels", "Wooden train\n42 parts\n")):
         check(name, expected, run(here, sys.executable, name + ".py").stdout)
+    lists = []
+    for number in (1, 2):
+        text = (here / "from-ai" / f"shopping-{number}.md").read_text(encoding="utf-8")
+        program = text.split("```python\n")[1].split("```")[0]
+        (here / "shopping.py").write_text(program, encoding="utf-8")
+        lists.append(run(here, sys.executable, "shopping.py").stdout.strip())
+        check(f"shopping {number}: lines", {1: 74, 2: 19}[number], len(program.splitlines()))
+        check(f"shopping {number}: the answer shows another order", (True, False),
+              ("1 x Milk\n  [ ] 12 x Eggs" in text, "1 x Milk\n  [ ] 12 x Eggs" in lists[-1]))
+    check("both print the same list", lists[0], lists[1])
     check("measured.py", True, run(here, sys.executable, "measured.py").stdout.startswith("1 hits in "))
 
 

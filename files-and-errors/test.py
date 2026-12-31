@@ -1,4 +1,4 @@
-"""`python3 aimee.py --notes ../collection find terrace`, and the same with `list`, `words` or `add TEXT...`; `python3 move.py`; `python3 change_all.py FOLDER OLD NEW`; `python3 change.py OLD NEW`, which can lose `notes.txt` on purpose; `python3 ask.py`; `python3 price.py 240 0 "35 euros"`; `python3 title.py FILE...`; `go run title.go FILE...`; `rustc --edition 2024 title.rs` and then `./title FILE...`"""
+"""`python3 aimee.py --notes ../collection find terrace`, and the same with `list`, `words` or `add TEXT...`; `python3 move.py`; `python3 change_all.py FOLDER OLD NEW`; `python3 change.py OLD NEW`, which can lose `notes.txt` on purpose; `python3 ask.py`; `python3 price.py 240 0 -5 "35 euros"`; `python3 title.py FILE...`; `go run title.go FILE...`; `rustc --edition 2024 title.rs` and then `./title FILE...`; in the folder `price`, `go test price.go price_test.go`"""
 import os
 import shutil
 import subprocess
@@ -140,8 +140,15 @@ def interrupted(folder):
 def small_programs(folder):
     result = python(folder, "ask.py", typed="35 euros\n240\n")
     check("ask.py", "Price in euros: Please type a whole number, such as 240.\nPrice in euros: Price: 240\n", result.stdout)
-    result = python(folder, "price.py", "240", "0", "35 euros")
-    check("price.py: 0 is a price", ("Price: 240\nPrice: 0\n", "Not a price: 35 euros\n"), (result.stdout, result.stderr))
+    result = python(folder, "price.py", "240", "0", "-5", "35 euros")
+    check("price.py: 0 is a price", ("Price: 240\nPrice: 0\n", "Not a price: -5\nNot a price: 35 euros\n"), (result.stdout, result.stderr))
+    for text, last in (("-5", "price.PriceError: a price cannot be -5"), ("35 euros", "ValueError: invalid literal for int() with base 10: '35 euros'")):
+        result = python(folder, "-c", f"from price import parse_price; parse_price({text!r})")
+        check(f"parse_price raises for {text}", last, result.stderr.splitlines()[-1])
+    go_test = ("go", "test", "price.go", "price_test.go")
+    check("price.go: the test complains about the start file", True, run(folder / "price", *go_test).returncode != 0)
+    shutil.copy(folder / "price" / "solution" / "price.go", folder / "price")
+    check("price.go: the solution passes", 0, run(folder / "price", *go_test).returncode)
     result = python(folder, "ask.py")
     check("ask.py: end of input", (1, "No price, nothing to calculate."), (result.returncode, result.stderr.strip()))
 

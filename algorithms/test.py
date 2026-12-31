@@ -1,4 +1,4 @@
-"""`python3 aimee.py --notes ../collection search the terrace`; `python3 twice.py`; `python3 search.py`; `python3 sorting.py`; `python3 stamps.py`; `python3 tour.py`; `python3 regulars_fast.py`; `go run search.go`; `rustc --edition 2024 -O search.rs` and then `./search`"""
+"""`python3 aimee.py --notes ../collection search the terrace`; `python3 twice.py`; `python3 search.py`; `python3 sorting.py`; `python3 stamps.py`; `python3 tour.py`; `python3 regulars_fast.py`; `go test regulars_solution.go regulars_test.go`, and with `regulars.go`, the start of the exercise, a red test; `go run search.go`; `rustc --edition 2024 -O search.rs` and then `./search`"""
 import os
 import re
 import shutil
@@ -103,6 +103,8 @@ def programs(folder):
 
 def other_languages(folder):
     subprocess.run(["rustc", "--edition", "2024", "-O", "search.rs"], cwd=folder, check=True)
+    check("regulars.go: the start is red", 1, run(folder, "go", "test", "regulars.go", "regulars_test.go").returncode)
+    check("regulars_solution.go: green", 0, run(folder, "go", "test", "regulars_solution.go", "regulars_test.go").returncode)
     program = "search.exe" if os.name == "nt" else "search"
     for name, command in (("search.go", ["go", "run", "search.go"]), ("search.rs", [str(folder / program)])):
         found = [line.split()[:2] for line in run(folder, *command).stdout.splitlines()]

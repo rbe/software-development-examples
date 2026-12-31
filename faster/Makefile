@@ -5,10 +5,14 @@ SUFFIX := $(if $(filter Darwin,$(shell uname)),dylib,so)
 
 .PHONY: all test clean
 
-all: bin/aimee-query bin/splitter.so
+all: bin/aimee-query bin/split bin/splitter.so
 
 bin/aimee-query: $(GO_FILES)
 	go build -trimpath -o bin/ ./cmd/aimee-query
+
+bin/split: splitter/split.rs
+	mkdir -p bin
+	rustc --edition 2024 -O -o bin/split splitter/split.rs
 
 bin/splitter.so: $(RUST_FILES)
 	mkdir -p bin

@@ -2,15 +2,14 @@
 {{template "menu" .}}
 <main>
   <h1>Ask your notes</h1>
-  <form action="/question" method="post">
+  <form id="ask" action="/question" method="post">
     <label for="question">Your question</label>
     <input id="question" name="question" value="{{.Question}}" aria-describedby="hint" required>
     <button>Ask</button>
     <p id="hint">A language model reads up to five of your notes. The answer takes some seconds.</p>
   </form>
-  {{if .Message}}
   <p id="message" role="status">{{.Message}}</p>
-  {{end}}
+  <section id="reply">
   {{range .Reply.Sources}}
   <p>From <a href="/note/{{.Name}}">{{.Title}}</a>: <q>{{.Quote}}</q></p>
   {{end}}
@@ -25,6 +24,8 @@
   {{if .Reply.Query}}
   <p>Also searched for: {{.Reply.Query}}</p>
   {{end}}
+  </section>
 </main>
+<script src="/static/question.js"></script>
 </body>
 </html>

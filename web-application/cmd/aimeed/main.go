@@ -1,5 +1,4 @@
-// aimeed keeps the notes in a database, follows the folder of notes, and shows them in the browser
-// to users who are logged in. "aimeed user NAME" makes a user.
+// aimeed keeps the notes in a database, follows the folder of notes, and shows them in the browser, only on this computer.
 package main
 
 import (
@@ -14,7 +13,6 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -35,16 +33,6 @@ func setting(name, fallback string) string {
 
 func main() {
 	log.SetFlags(0)
-	database := setting("AIMEE_DB", "aimee.db")
-	if len(os.Args) == 3 && os.Args[1] == "user" {
-		if err := setUser(database, os.Args[2]); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-	if len(os.Args) > 1 {
-		log.Fatal("Usage: aimeed, or aimeed user NAME")
-	}
 	path := setting("AIMEE_NOTES", "notes")
 	every, err := time.ParseDuration(setting("AIMEE_INTERVAL", "2s"))
 	if err != nil || every <= 0 {
@@ -62,28 +50,14 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, path, database, port, every, workers); err != nil {
+	if err := run(ctx, path, setting("AIMEE_DB", "aimee.db"), port, every, workers); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("Stopped.")
 }
 
-// other returns the other service for the login, if there is one. Aimee works without it.
-func other(address string) *web.Other {
-	issuer := os.Getenv("AIMEE_OIDC_ISSUER")
-	if issuer == "" {
-		return nil
-	}
-	service, err := web.NewOther(issuer, os.Getenv("AIMEE_OIDC_ID"), os.Getenv("AIMEE_OIDC_SECRET"), address)
-	if err != nil {
-		log.Println("Only the password works for the login:", err)
-		return nil
-	}
-	return service
-}
-
 func run(ctx context.Context, path, database string, port int, every time.Duration, workers int) error {
-	// Always this computer. A program in front of aimeed brings TLS and the way to the outside.
+	// Aimee has no login yet, so it is never on any other address than this one.
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
 		return err
@@ -137,16 +111,11 @@ func run(ctx context.Context, path, database string, port int, every time.Durati
 	}
 	fmt.Printf("Stored in %s: %d notes, after %d ms\n", database, number, took)
 
-	address := strings.TrimSuffix(setting("AIMEE_ADDRESS", "http://"+listener.Addr().String()), "/")
-	pages, err := web.New(notes, address, other(address))
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	answered := make(chan error, 1)
 	go func() {
 		defer cancel() // without the interface, there is no reason to go on watching
-		answered <- api.Serve(ctx, listener, pages)
+		answered <- api.Serve(ctx, listener, web.New(notes, listener.Addr().String()))
 	}()
 	fmt.Printf("Listening on http://%s\n", listener.Addr())
 

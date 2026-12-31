@@ -1,21 +1,18 @@
 # Asks aimeed over the network: python3 clients/ask.py terrace not winter
-# AIMEE_SESSION is the value of the cookie "session" from a login.
 import json
 import os
 import sys
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
 SERVICE = os.environ.get("AIMEE_SERVICE", "http://127.0.0.1:8080")
-SESSION = os.environ.get("AIMEE_SESSION", "")
 
 
 def search(query: str) -> list[str]:
     address = f"{SERVICE}/search?{urlencode({'q': query})}"
-    request = Request(address, headers={"Cookie": f"session={SESSION}"})
-    with urlopen(request, timeout=3) as response:
+    with urlopen(address, timeout=3) as response:
         hits = json.load(response)["hits"]
     return [f"{hit['title']}: {hit['excerpt']}" for hit in hits]
 

@@ -1,4 +1,4 @@
-"""`python3 aimee.py --notes ../collection search terrace`; `python3 slow.py`; `python3 compare.py`; `python3 lists.py`; `python3 lookup.py`; `python3 chain.py`; `python3 buckets.py`; `python3 tree.py FOLDER`; `python3 garden.py`; `go run fields.go`; `go run bounds.go`, which stops with an error on purpose; `rustc --edition 2024 bounds.rs` and then `./bounds`"""
+"""`python3 aimee.py --notes ../collection search terrace`; `python3 slow.py`; `python3 compare.py`; `python3 lists.py`; `python3 lookup.py`; `python3 chain.py`; `python3 buckets.py`; `python3 tree.py FOLDER`; `python3 garden.py`; `python3 search_tree.py`; `go test unique_solution.go unique_test.go`, and with `unique.go`, the start of the exercise, a red test; `go run fields.go`; `go run bounds.go`, which stops with an error on purpose; `rustc --edition 2024 bounds.rs` and then `./bounds`"""
 import os
 import re
 import shutil
@@ -77,17 +77,24 @@ def structures(folder):
     check("tree.py", ["1999", "    spring", "2000", "Files: 5"], python(folder, "tree.py", "diary").stdout.splitlines())
 
     # Times differ everywhere, so only the shape of the output and clear differences count.
-    for name, lines in (("slow.py", 3), ("compare.py", 12), ("lists.py", 10), ("lookup.py", 9)):
+    for name, lines in (("slow.py", 3), ("compare.py", 12), ("lists.py", 10), ("lookup.py", 12), ("search_tree.py", 4)):
         result = python(folder, name)
         check(f"{name}: runs", (0, lines), (result.returncode, len(result.stdout.splitlines())))
         numbers = [float(number) for number in re.findall(r"\d+\.\d{4}", result.stdout)]
         if name == "compare.py":
             check("compare.py: 10,000 notes, the index is faster", True, numbers[8] * 100 < numbers[6])
         if name == "lookup.py":
-            check("lookup.py: a million names, the set is faster", True, numbers[5] * 100 < numbers[4])
+            check("lookup.py: a million names, the set is faster", True, numbers[7] * 100 < numbers[6])
+            check("lookup.py: a million names, the tree is faster than the list", True, numbers[8] * 100 < numbers[6])
+        if name == "search_tree.py":
+            check("search_tree.py", ["['beans', 'dew', 'frost', 'hail', 'peas', 'rain', 'snow']", "frost: True fog: False"],
+                  result.stdout.splitlines()[:2])
+            check("search_tree.py: sorted input is slow", True, numbers[1] * 20 < numbers[0])
 
 
 def other_languages(folder):
+    check("unique.go: the start is red", 1, run(folder, "go", "test", "unique.go", "unique_test.go").returncode)
+    check("unique_solution.go: green", 0, run(folder, "go", "test", "unique_solution.go", "unique_test.go").returncode)
     check("fields.go", "Bins 10", run(folder, "go", "run", "fields.go").stdout.strip())
     result = run(folder, "go", "run", "bounds.go")
     check("bounds.go", ("peas\nroses\n", True),

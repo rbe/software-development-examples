@@ -97,7 +97,7 @@ def begin(folder):
 
 
 def server(folder, command, user="aimee", key="key", typed=None):
-    return run(folder, "ssh", "-F", "none", "-p", "2222", "-i", str(folder / key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+    return run(folder, "ssh", "-F", "none", "-p", "2222", "-i", str(folder / key), "-o", "IdentitiesOnly=yes", "-o", "ConnectionAttempts=10", "-o", "BatchMode=yes",
                "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={folder}/known", f"{user}@127.0.0.1", command, typed=typed or "")
 
 

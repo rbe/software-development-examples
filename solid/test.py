@@ -143,6 +143,15 @@ def principles(folder):
     refused(folder, "cmd/aimeed/follow.go", "\td.Index()\n", "", ("go", "test", "./cmd/aimeed"), "is read and not indexed")
 
 
+def your_turn(folder):
+    """The patch empties the function that the reader writes, and the tests notice."""
+    check("the patch", 0, run(folder, "git", "apply", "parts/your_turn.patch").returncode)
+    result = run(folder, "go", "test", "./store/memory")
+    check("the empty function is red", (1, True), (result.returncode, "TestContract/same_answers_as_query.Match" in result.stdout))
+    check("the patch taken back", 0, run(folder, "git", "apply", "-R", "parts/your_turn.patch").returncode)
+    check("our function is green", 0, run(folder, "go", "test", "./store/memory").returncode)
+
+
 def parts(folder):
     check("jobs", "14 May: Book club, since June: false\n3 July: Ferry, since June: true\n14 July: Picnic, since June: false\n",
           run(folder, "go", "run", "./parts/jobs").stdout)
@@ -173,8 +182,8 @@ if sys.platform != "linux":
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
-    print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
+if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc", "git")), find_spec("pytest")):
+    print("This test needs Go, Rust with Cargo, make, Git, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary) / "aimee"
@@ -186,6 +195,7 @@ with tempfile.TemporaryDirectory() as temporary:
             print("This test needs libraries from the network, and they could not be fetched:", fetched.stderr, sep="\n")
             sys.exit(77)
     parts(folder)
+    your_turn(folder)
     aimee(folder)
     arrows(folder)
     the_service(folder)

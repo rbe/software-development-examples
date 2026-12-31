@@ -1,4 +1,4 @@
-# make builds Aimee into bin/, make test also tests it, make check is what every change must pass, make race looks for data races, make clean deletes bin/.
+# make builds Aimee into bin/, make test also tests it, make check is what every change must pass, make holes asks the network for known holes, make race looks for data races, make clean deletes bin/.
 QUERY_FILES := go.mod $(wildcard query/*.go cmd/aimee-query/*.go)
 IMPORT_FILES := go.mod $(wildcard query/*.go document/*.go importer/*.go pdf/*.go cmd/aimee-import/*.go)
 SERVICE_FILES := go.mod go.sum $(wildcard query/*.go document/*.go watch/*.go reader/*.go store/*/*.go core/*.go login/* secret/*.go feature/*.go api/*.go chat/*.go meaning/*.go measure/*.go trace/*.go nearest/*.go web/*.go web/*/* cmd/aimeed/*.go)
@@ -11,7 +11,7 @@ BILL_FILES := go.mod $(wildcard cmd/aimee-bill/*.go)
 RUST_FILES := splitter/Cargo.toml splitter/Cargo.lock splitter/src/lib.rs
 SUFFIX := $(if $(filter Darwin,$(shell uname)),dylib,so)
 
-.PHONY: all test check race clean
+.PHONY: all test check holes race clean
 
 all: bin/aimee-query bin/aimee-import bin/aimeed bin/aimee-sync bin/aimee-mcp bin/aimee-remind bin/aimee-bill bin/aimee-alarm bin/splitter.so
 
@@ -59,6 +59,11 @@ check: test
 	cargo fmt --check --manifest-path splitter/Cargo.toml
 	cargo fmt --check --manifest-path nearest/Cargo.toml
 	python3 -m mypy --strict aimee.py
+
+# Looks with the Go that builds the image, because that one is delivered. Needs the network.
+holes:
+	GOTOOLCHAIN=go$$(sed -n 's/^FROM .*golang:\([0-9.]*\).*/\1/p' Containerfile) \
+		go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 race:
 	go test -race ./measure ./nearest ./meaning ./chat ./query ./document ./core ./login ./watch ./reader ./store/... ./api ./web ./sync/...

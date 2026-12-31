@@ -48,3 +48,19 @@ func (s *server) reply(w http.ResponseWriter, r *http.Request, user login.User) 
 	}
 	show(w, status, "question.html", a)
 }
+
+// found shows at once which notes the search finds. A script asks for them while the model still
+// works on the answer. If the search fails, the list is empty, and the answer itself says why.
+func (s *server) found(w http.ResponseWriter, r *http.Request, user login.User) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxForm)
+	text := r.PostFormValue("question")
+	hits, err := s.aimee.Search(core.Owner(user.ID), "both", text)
+	if err != nil {
+		hits, _ = s.aimee.Search(core.Owner(user.ID), "words", text)
+	}
+	a := answer{Title: "Ask", User: user.Name, Question: text, Message: "The language model is reading ..."}
+	for _, hit := range hits[:min(len(hits), 5)] {
+		a.Reply.Given = append(a.Reply.Given, core.Note{Name: hit.Source, Title: hit.Title})
+	}
+	show(w, http.StatusOK, "question.html", a)
+}

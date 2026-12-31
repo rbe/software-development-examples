@@ -159,6 +159,17 @@ def reminders(folder):
 """), (lambda r: (r.returncode, r.stdout))(run(folder, "bin/aimee-remind", "collection", "60", "2026-06-01")))
 
 
+def strong(folder):
+    """The results of the runs in runs/: which of them pass the tests that no agent has seen?"""
+    for name, target, passes in (("dates-strong", "dates.go", True), ("due-strong", "due.go", True), ("due-agent", "due.go", False)):
+        path = folder / "remind" / target
+        ours = path.read_text(encoding="utf-8")
+        shutil.copy(folder / "runs" / f"{name}.txt", path)
+        result = run(folder, "go", "test", "-count=1", "-v", "./remind")
+        check(name, (passes, passes), (result.returncode == 0, "--- PASS: TestAcceptDue" in result.stdout))
+        path.write_text(ours, encoding="utf-8")
+
+
 def main():
     if sys.platform != "linux":
         print("The fence and the links in the tests work in the way of Linux. Try the programs by hand.")
@@ -174,6 +185,7 @@ def main():
         shutil.copytree(COLLECTION, folder / "collection")
         aimee(folder)
         reminders(folder)
+        strong(folder)
         database(folder)
         protocol(folder)
         injection(folder)

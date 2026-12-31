@@ -46,7 +46,7 @@ def programs(folder):
     known = {name for name in re.findall(r"^      (AIMEE_\w+):", public, re.MULTILINE) if f'"{name}"' in code}
     check("aimeed knows its settings", {"AIMEE_ADDRESS", "AIMEE_OWNER", "AIMEE_ASK_LIMIT", "AIMEE_FEATURES"}, known)
     pipeline = (folder / ".gitea/workflows/deliver.yaml").read_text(encoding="utf-8")
-    check("the pipeline calls only what works by hand", ["make check", "sh delivery/image.sh", "sh delivery/deliver.sh"], re.findall(r"run: (.+)", pipeline))
+    check("the pipeline calls only what works by hand", ["sh delivery/merged.sh", "make check", "make holes", "sh delivery/image.sh", "sh delivery/deliver.sh"], re.findall(r"run: (.+)", pipeline))
     check("an action is named by its commit", [], re.findall(r"uses: (?!\S+@[0-9a-f]{40} ).+", pipeline))
     check("passes.go", "pass 256 - the check is skipped\npass 512 - the check is skipped\n",
           run(folder, "go", "run", "parts/failures/passes.go").stdout)
@@ -123,7 +123,7 @@ def begin(folder):
 
 
 def ssh(folder, key="key", user="aimee"):
-    return ["ssh", "-F", "none", "-p", "2222", "-i", str(folder / "bin" / key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+    return ["ssh", "-F", "none", "-p", "2222", "-i", str(folder / "bin" / key), "-o", "IdentitiesOnly=yes", "-o", "ConnectionAttempts=10", "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={folder}/bin/known", f"{user}@127.0.0.1"]
 
 

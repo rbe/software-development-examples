@@ -5,6 +5,8 @@ import json
 import os
 import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -181,6 +183,35 @@ def cells(folder):
     check("cells.py", ("40 vectors in 5 cells", True), (lines[0], "10.0 of 10 found" in lines[-1]))
 
 
+def servers(folder):
+    """servers.py with a program that takes the place of llama-server, on free ports."""
+    ports = []
+    for _ in range(3):
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            ports.append(str(free.getsockname()[1]))
+    path = folder / "servers.py"
+    text = path.read_text(encoding="utf-8")
+    for old, new in zip(("8091", "8060", "8090"), ports):
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
+    (folder / "models").mkdir(exist_ok=True)
+    llama = folder / "models" / "llama-server"
+    llama.write_text(f"#!/bin/sh\nwhile [ \"$1\" != --port ]; do shift; done\nexec {sys.executable} embed/standin.py $2\n", encoding="utf-8")
+    llama.chmod(0o755)
+    here = {"PATH": f"{folder / 'models'}:{os.environ['PATH']}", "AIMEE_MODEL": f"http://127.0.0.1:{ports[0]}", "AIMEE_EMBED_PORT": ports[1]}
+    program = Program(folder, "Ctrl and C", sys.executable, "servers.py", "MODEL.gguf", **here)
+    check("servers.py starts three", [f"Port {port} answers.\n" for port in ports], program.lines()[:3])
+    again = run(folder, sys.executable, "servers.py", **here)
+    check("not twice", (1, f"Port {ports[0]} is taken. Does an older server still run?\n"), (again.returncode, again.stderr))
+    program.process.send_signal(signal.SIGINT)
+    check("servers.py ends", 0, program.process.wait(timeout=15))
+    alive = []
+    for port in ports:
+        with socket.socket() as probe:
+            alive.append(probe.connect_ex(("127.0.0.1", int(port))) == 0)
+    check("and stops them all", [False] * 3, alive)
+
+
 def main():
     if sys.platform != "linux":
         print("The rights on files and /proc are checked in the way of Linux. Try the programs by hand.")
@@ -198,6 +229,7 @@ def main():
         build(folder)
         search_and_delete(folder)
         cells(folder)
+        servers(folder)
         traces_without_the_settings(folder)
     print(f"{len(failures)} failed" if failures else "All as expected.")
     sys.exit(1 if failures else 0)

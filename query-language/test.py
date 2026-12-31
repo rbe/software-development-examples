@@ -53,6 +53,27 @@ def cut(text, first, last):
     return text[:text.index(first)] + text[text.index(last):]
 
 
+def on_the_way(folder):
+    """The two runs in the middle, with only those files that a reader has at that point."""
+    small = folder.parent / "small"
+    (small / "query").mkdir(parents=True)
+    shutil.copy(folder / "go.mod", small)
+    for name in ("words.go", "error.go", "lexer.go"):
+        shutil.copy(folder / "query" / name, small / "query")
+    look = (folder / "query" / "look_test.go").read_text(encoding="utf-8")
+    first = look[:look.index("func TestLookAtTree")]
+    (small / "query" / "look_test.go").write_text(first, encoding="utf-8")
+    result = run(small, "go", "test", "-v", "./query")
+    pieces = [line.split(": ", 1)[1] for line in result.stdout.splitlines() if "look_test.go" in line]
+    check("the tokens", ["{kind:0 text:terrace position:1}", "{kind:3 text:and position:9}", "{kind:5 text:not position:13}",
+                         "{kind:0 text:winter position:17}", "{kind:1 text:2026-05 position:24}", "{kind:8 text: position:37}"], pieces)
+    for name in ("node.go", "parser.go"):
+        shutil.copy(folder / "query" / name, small / "query")
+    (small / "query" / "look_test.go").write_text(look, encoding="utf-8")
+    result = run(small, "go", "test", "-v", "-run", "Tree", "./query")
+    check("the tree", True, "look_test.go:20: ((terrace and (not winter)) and since:2026-05)" in result.stdout)
+
+
 def before_the_exercise(folder):
     path = folder / "query" / "parser.go"
     parser = path.read_text(encoding="utf-8")
@@ -101,6 +122,19 @@ def query_language(folder):
     path.write_text(source, encoding="utf-8")
 
 
+def minus(folder):
+    """Part D of the exercise: one possible change, only in the lexer."""
+    path = folder / "query" / "lexer.go"
+    source = path.read_text(encoding="utf-8")
+    case = "\t\tcase '(':\n"
+    path.write_text(source.replace(case, "\t\tcase '-':\n\t\t\tfound = append(found, token{not, \"-\", start + 1})\n" + case), encoding="utf-8")
+    build(folder)
+    check("-winter", "(terrace and (not winter))", tree(folder, "terrace -winter"))
+    check("a hyphen in a word", "well-known", tree(folder, "well-known"))
+    check("the tests from before", 0, run(folder, "go", "test", "./query").returncode)
+    path.write_text(source, encoding="utf-8")
+
+
 def small_programs(folder):
     def python(*words):
         return run(folder, sys.executable, *words).stdout
@@ -130,8 +164,10 @@ with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary) / "aimee"
     shutil.copytree(HERE, folder, ignore=shutil.ignore_patterns("__pycache__", "bin", "collection"))
     shutil.copytree(COLLECTION, folder / "collection")
+    on_the_way(folder)
     before_the_exercise(folder)
     query_language(folder)
+    minus(folder)
     small_programs(folder)
 print("Failed:", ", ".join(failures) if failures else "nothing")
 sys.exit(1 if failures else 0)

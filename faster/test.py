@@ -36,14 +36,14 @@ def aimee(folder):
     check("make", 0, run(folder, "make").returncode)
     check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
     tests = run(folder, "make", "test")
-    check("make test", (0, "50 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
+    check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
     run(folder, sys.executable, "big.py", "big", "300")
     with_rust = search(folder)
     check("a search in the big folder", "Found:", with_rust.splitlines()[-1][:6])
     (folder / "bin" / "splitter.so").rename(folder / "away.so")
     check("without the library: the same answer", with_rust, search(folder))
     tests = run(folder, sys.executable, "-m", "pytest", "-q", "test_splitter.py")
-    check("without the library: one test notices", "1 failed, 10 passed", tests.stdout.splitlines()[-1].split(" in ")[0])
+    check("without the library: one test notices", "1 failed, 11 passed", tests.stdout.splitlines()[-1].split(" in ")[0])
     (folder / "away.so").rename(folder / "bin" / "splitter.so")
 
 
@@ -54,7 +54,7 @@ def first_version(folder):
     source.write_text(text.replace("text.split(is_space)", "text.split_whitespace()"), encoding="utf-8")
     run(folder, "make")
     tests = run(folder, sys.executable, "-m", "pytest", "-q", "test_splitter.py").stdout
-    check("split_whitespace is not enough", "1 failed, 10 passed", tests.splitlines()[-1].split(" in ")[0])
+    check("split_whitespace is not enough", "1 failed, 11 passed", tests.splitlines()[-1].split(" in ")[0])
     source.write_text(text, encoding="utf-8")
     os.utime(source)
     run(folder, "make")
@@ -62,9 +62,10 @@ def first_version(folder):
 
 def measurements(folder):
     # Only the order of the names and the equal words are checked, because times differ.
-    for program, names in (("bench_split.py", ["Python", "Python again", "Rust"]), ("quick.py", ["Python", "quick", "Rust"])):
+    for program, names in (("bench_split.py", ["Python", "Python again", "Rust"]), ("quick.py", ["Python", "quick", "Rust"]),
+                           ("cached.py", ["Python", "quick", "cached", "Rust"])):
         result = run(folder, sys.executable, program, "big")
-        check(program, names, [re.split(r"\s+", line.strip(), maxsplit=3)[3] for line in result.stdout.splitlines()[1:]])
+        check(program, names, [re.split(r"\s+", line.strip(), maxsplit=3)[3] for line in result.stdout.splitlines()[-len(names):]])
     profile = run(folder, sys.executable, "-m", "cProfile", "-s", "tottime", "aimee.py", "--notes", "big", "search", "ladder")
     check("the profile names functions", True, "index.py:5(build)" in profile.stdout)
     result = run(folder, "go", "test", "-run", "XXX", "-bench", "Split", "-benchtime", "10x", "./query").stdout

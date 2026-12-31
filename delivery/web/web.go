@@ -74,6 +74,7 @@ func New(aimee *core.Aimee, users Users, address string, other *Other, features 
 	if aimee.CanAnswer() {
 		mux.Handle("GET /question", s.members(s.question, toLogin))
 		mux.Handle("POST /question", s.members(s.reply, toLogin))
+		mux.Handle("POST /question/found", s.members(s.found, toLogin))
 	}
 
 	programs := api.New(aimee)

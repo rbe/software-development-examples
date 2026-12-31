@@ -5,6 +5,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def build(folder):
     check("make", 0, run(folder, "make").returncode)
     check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
     tests = run(folder, "make", "test")
-    check("make test", (0, "40 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
+    check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
     run(folder, "go", "build", "-o", "title-go", "title.go")
     run(folder, "rustc", "--edition", "2024", "-o", "title-rs", "title.rs")
 
@@ -104,13 +105,20 @@ def pipes(folder):
 if sys.platform != "linux":
     print("This test uses signals, rights and messages as they are on Linux.")
     sys.exit(77)
-if None in (shutil.which("go"), shutil.which("rustc"), shutil.which("make"), find_spec("pytest")):
-    print("This test needs Go, Rust, make and pytest.")
+if unicodedata.unidata_version != "16.0.0":
+    print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
+    sys.exit(77)
+if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+    print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary) / "aimee"
-    shutil.copytree(HERE, folder, ignore=shutil.ignore_patterns("__pycache__", "bin", "collection"))
+    shutil.copytree(HERE, folder, ignore=shutil.ignore_patterns("__pycache__", "bin", "target", "big", "collection"))
     shutil.copytree(COLLECTION, folder / "collection")
+    fetched = run(folder / "splitter", "cargo", "fetch", "--locked")
+    if fetched.returncode != 0:
+        print("This test needs three libraries from crates.io, and cargo could not fetch them:", fetched.stderr, sep="\n")
+        sys.exit(77)
     build(folder)
     the_service(folder)
     rights(folder)

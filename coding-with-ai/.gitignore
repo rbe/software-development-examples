@@ -12,3 +12,18 @@ __pycache__/
 /splitter/split
 /splitter/split-*
 /bin/
+
+# Left over from the experiments of earlier chapters
+cpu.out
+*.o
+*.s
+*.so
+/grid
+/title-go
+/title-rs
+/parts/show
+/parts/show-lib
+/parts/careless
+/parts/built
+/splitter/split
+/splitter/split-*

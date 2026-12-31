@@ -1,4 +1,4 @@
-# The solution of the exercise: a faster splitter without Rust.
+# How far does Python get alone? One line in python_split is different: python3 quick.py FOLDER
 import sys
 from pathlib import Path
 

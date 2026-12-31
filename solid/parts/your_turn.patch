@@ -1,0 +1,28 @@
+--- a/store/memory/memory.go
++++ b/store/memory/memory.go
+@@ -45,24 +45,7 @@
+ 
+ // Matches keeps the contract of store.Reader. It looks at every note.
+ func (s *Store) Matches(node query.Node) (store.Matches, error) {
+-	s.lock.RLock()
+-	defer s.lock.RUnlock()
+-	matches := store.Matches{Documents: len(s.notes), With: map[string]int{}}
+-	words := query.Wanted(node)
+-	for _, word := range words {
+-		matches.With[word] = 0
+-		for _, e := range s.notes {
+-			if e.counts[word] > 0 {
+-				matches.With[word]++
+-			}
+-		}
+-	}
+-	for name, e := range s.notes {
+-		if query.Match(node, query.NewNote(query.DateOf(name), e.note.Title+"\n"+e.note.Text)) {
+-			matches.Found = append(matches.Found, store.Match{Note: e.note, Shares: e.shares(words)})
+-		}
+-	}
+-	return matches, nil
++	return store.Matches{}, nil // your turn
+ }
+ 
+ func (e entry) shares(words []string) map[string]float64 {

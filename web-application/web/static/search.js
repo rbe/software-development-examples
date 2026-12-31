@@ -8,10 +8,6 @@ form.addEventListener("submit", async (event) => {
   const address = "?" + new URLSearchParams({ q: form.q.value });
   try {
     const answer = await fetch("/search" + address);
-    if (answer.status === 401) {
-      location.href = "/login";
-      return;
-    }
     show(await answer.json());
     history.replaceState(null, "", "/" + address);
   } catch {

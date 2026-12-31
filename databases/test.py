@@ -158,6 +158,15 @@ def values(folder):
         check(f"injection in {language}", (0, ""), (result.returncode, result.stdout))
 
 
+def two_at_once(folder):
+    for way, expected in (("careless", "Strings left: 8\n"), ("transaction", "Refused: database is locked\nStrings left: 7\n"),
+                          ("onestep", "Strings left: 5\n")):
+        check(f"two sellers, {way}", expected, run(folder, sys.executable, "trials/lost.py", way).stdout)
+    lines = run(folder, sys.executable, "trials/queries.py", "aimee.db").stdout.splitlines()
+    check("queries for a list of 39 documents", ["one_by_one, queries: 40", "at_once, queries: 1", "same list: True"],
+          [line.rsplit(", ", 1)[0] if "ms" in line else line for line in lines])
+
+
 def the_trap(folder):
     source = folder / "query" / "sql.go"
     text = source.read_text(encoding="utf-8")
@@ -202,6 +211,7 @@ with tempfile.TemporaryDirectory() as temporary:
     aimee(folder)
     the_service(folder)
     values(folder)
+    two_at_once(folder)
     the_trap(folder)
     school(folder)
     owner(folder)

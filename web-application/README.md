@@ -15,14 +15,7 @@ The first build fetches the libraries of the splitter from crates.io and the dat
 
 Without Rust, `make bin/aimee-query bin/aimeed` is enough: Aimee then splits its texts in Python.
 
-`bin/aimeed` keeps the notes in a database, follows the folder of notes while it runs, and shows them in the browser, until Ctrl and C. Make a user first, then open http://127.0.0.1:8080:
-
-    bin/aimeed user noor
-    bin/aimeed
-
-Everybody who can log in sees all notes. After five wrong passwords, the next attempt has to wait. A browser in which somebody has logged in before has a counter of its own.
-
-Programs get the same notes as JSON, with the cookie of a login:
+`bin/aimeed` keeps the notes in a database, follows the folder of notes while it runs, and shows them in the browser at http://127.0.0.1:8080, until Ctrl and C. It listens on this computer only, because it has no login yet. Programs get the same notes as JSON:
 
 | Request | Answer |
 |---|---|
@@ -32,9 +25,8 @@ Programs get the same notes as JSON, with the cookie of a login:
 
 A request that does not work gets a status from 400 and `{"error"}`, with a `"position"` if there is a mistake in the query. New fields may be added at any time, so ignore those you do not know.
 
-    curl -c cookies.txt -d name=noor --data-urlencode 'password=...' http://127.0.0.1:8080/login
-    curl -b cookies.txt 'http://127.0.0.1:8080/search?q=ladder'
-    AIMEE_SESSION=... python3 clients/ask.py ladder not cellar
+    curl 'http://127.0.0.1:8080/search?q=ladder'
+    python3 clients/ask.py ladder not cellar
 
 A note that arrives over HTTP is only in the database and has no file. Copy the database with `sqlite3 aimee.db ".backup copy.db"`, never with `cp` while the service runs. The settings are environment variables:
 
@@ -43,12 +35,10 @@ A note that arrives over HTTP is only in the database and has no file. Copy the 
 | `AIMEE_NOTES` | the folder of notes | `notes` |
 | `AIMEE_DB` | the file of the database, made if it is missing | `aimee.db` |
 | `AIMEE_PORT` | the port | `8080` |
-| `AIMEE_ADDRESS` | the address in the browser, such as `https://aimee.example`, if a program in front adds TLS | `http://127.0.0.1:` and the port |
-| `AIMEE_OIDC_ISSUER`, `AIMEE_OIDC_ID`, `AIMEE_OIDC_SECRET` | another service for the login, by OpenID Connect; register `/login/back` there | only the password |
 | `AIMEE_INTERVAL` | the time between two looks, such as `2s` or `1m` | `2s` |
 | `AIMEE_WORKERS` | how many notes are read at the same time | the number of CPUs |
 
-`deploy/aimeed.service` runs it as a service under systemd, and `deploy/fence.conf` takes away the rights that it does not need. The fence allows connections on this computer only, so a login through another service also needs `IPAddressAllow=` with the addresses of that service.
+`deploy/aimeed.service` runs it as a service under systemd, and `deploy/fence.conf` takes away the rights that it does not need.
 
 Without make, on Windows for example, these commands build the same programs. Then copy `splitter/target/release/splitter.dll` to `bin/splitter.so`:
 

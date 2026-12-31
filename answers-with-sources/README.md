@@ -70,7 +70,7 @@ Without a model, Aimee searches for words. With one, it also finds a note that s
     python3 embed/service.py
     AIMEE_EMBED=http://127.0.0.1:8060 bin/aimeed
 
-Each of the last three needs a terminal of its own. The interface then knows more ways to search: `by=meaning`, and `by=both` for words and meaning, which is the first choice on the search page. `by=words` finds the notes with any of the words and needs no model. While the model does not answer, `meaning` and `both` get the status 503, and the others work as before. New and changed notes get their vectors a moment later. If the name of the model (`--alias`) changes, all vectors are made again.
+Each of the last three needs a terminal of its own, or let `python3 servers.py` start the two servers in one and stop them with Ctrl and C. The interface then knows more ways to search: `by=meaning`, and `by=both` for words and meaning, which is the first choice on the search page. `by=words` finds the notes with any of the words and needs no model. While the model does not answer, `meaning` and `both` get the status 503, and the others work as before. New and changed notes get their vectors a moment later. If the name of the model (`--alias`) changes, all vectors are made again.
 
 `python3 clients/evaluate.py collection/questions.tsv` measures how good each way is. It needs `AIMEE_SESSION`, as `ask.py` does.
 
@@ -89,7 +89,9 @@ With a language model, Aimee answers a question in one sentence and names the no
     llama-server -m MODEL.gguf --port 8090 -c 8192 -np 2 --cache-ram 0 --reasoning off
     AIMEE_EMBED=http://127.0.0.1:8060 AIMEE_CHAT=http://127.0.0.1:8090/v1 bin/aimeed
 
-Then the search page has a link to `/question`. Programs send `POST /ask` with `{"question"}` as `application/json` and get `200` with `{"known", "answer", "sources": [{"name", "title", "quote"}], "given"}`. `given` names the notes that the model got, at most five. `query` is there if the model also searched for a date. If the model does not answer (`503`) or the limit for today is reached (`429`), `given` is still there.
+`python3 servers.py MODEL.gguf` starts this server together with the two for the search by meaning.
+
+Then the search page has a link to `/question`. It shows the notes that fit while the model is still at work. Programs send `POST /ask` with `{"question"}` as `application/json` and get `200` with `{"known", "answer", "sources": [{"name", "title", "quote"}], "given"}`. `given` names the notes that the model got, at most five. `query` is there if the model also searched for a date. If the model does not answer (`503`) or the limit for today is reached (`429`), `given` is still there.
 
 Any service with the form of chat completions and a JSON Schema for the answer works too. **The question and up to five notes then go to its provider.** Aimee prints the address at the start. With Mistral, for example, whose interface is for business customers only, with the key in a file that Git ignores:
 

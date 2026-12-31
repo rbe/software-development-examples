@@ -45,7 +45,7 @@ def programs(folder):
     known = {name for name in re.findall(r"^      (AIMEE_\w+):", public, re.MULTILINE) if f'"{name}"' in code}
     check("aimeed knows its settings", {"AIMEE_ADDRESS", "AIMEE_OWNER", "AIMEE_ASK_LIMIT", "AIMEE_FEATURES"}, known)
     pipeline = (folder / ".gitea/workflows/deliver.yaml").read_text(encoding="utf-8")
-    check("the pipeline calls only what works by hand", ["make check", "sh delivery/image.sh", "sh delivery/deliver.sh"], re.findall(r"run: (.+)", pipeline))
+    check("the pipeline calls only what works by hand", ["sh delivery/merged.sh", "make check", "make holes", "sh delivery/image.sh", "sh delivery/deliver.sh"], re.findall(r"run: (.+)", pipeline))
     check("an action is named by its commit", [], re.findall(r"uses: (?!\S+@[0-9a-f]{40} ).+", pipeline))
     check("make", 0, run(folder, "make").returncode)
     tests = run(folder, "make", "test")
@@ -60,6 +60,31 @@ def programs(folder):
         git(folder, "apply", f"parts/{name}.patch")
         check(f"the tests {'stop' if red else 'let through'}: {name}", red, run(folder, "go", "test", *packages.split()).returncode != 0)
         git(folder, "checkout", "-q", ".")
+    merged(folder)
+
+
+def merged(folder):
+    """delivery/merged.sh: the tests see main and the branch together, and no branch moves."""
+    def commit_file(name, text):
+        (folder / name).write_text(text)
+        git(folder, "add", ".")
+        git(folder, "commit", "-q", "-m", name)
+
+    git(folder, "switch", "-q", "-c", "ours")
+    commit_file("ours.txt", "ours")
+    git(folder, "switch", "-q", "-c", "theirs", "main")
+    commit_file("theirs.txt", "theirs")
+    before = git(folder, "rev-parse", "ours", "theirs", "main")
+    git(folder, "switch", "-q", "ours")
+    done = run(folder, "sh", "delivery/merged.sh", "theirs")
+    check("the trial has both changes", (0, True, True), (done.returncode, (folder / "ours.txt").exists(), (folder / "theirs.txt").exists()))
+    check("and no branch has moved", before, git(folder, "rev-parse", "ours", "theirs", "main"))
+    git(folder, "switch", "-q", "theirs")
+    commit_file("ours.txt", "theirs too")
+    git(folder, "switch", "-q", "ours")
+    check("a conflict stops it", True, run(folder, "sh", "delivery/merged.sh", "theirs").returncode != 0)
+    git(folder, "merge", "--abort")
+    git(folder, "switch", "-q", "main")
 
 
 def git(folder, *arguments):
@@ -112,7 +137,7 @@ def begin(folder):
 
 
 def ssh(folder, key="key", user="aimee"):
-    return ["ssh", "-F", "none", "-p", "2222", "-i", str(folder / "bin" / key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+    return ["ssh", "-F", "none", "-p", "2222", "-i", str(folder / "bin" / key), "-o", "IdentitiesOnly=yes", "-o", "ConnectionAttempts=10", "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={folder}/bin/known", f"{user}@127.0.0.1"]
 
 

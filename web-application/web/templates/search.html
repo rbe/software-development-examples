@@ -14,11 +14,6 @@
     <li><a href="/note/{{.Source}}">{{.Title}}</a><p>{{.Excerpt}}</p></li>
     {{end}}
   </ol>
-  {{if .Other}}
-  <form action="/login/other" method="post">
-    <button>Connect my account at {{.Other}}</button>
-  </form>
-  {{end}}
 </main>
 <script src="/static/search.js"></script>
 </body>

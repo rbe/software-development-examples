@@ -1,3 +1,5 @@
+//go:build ignore
+
 // stranger is FAULTY ON PURPOSE. It shows two attacks, only against your own computer.
 package main
 

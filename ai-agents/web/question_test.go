@@ -79,6 +79,22 @@ func TestAnswersOnThePages(t *testing.T) {
 	status, body = read(t, answer, err)
 	want(t, "another type", status, body, 415, "application/json")
 
+	// While the model works, the page already gets the notes that the search finds.
+	asked := model.Asked
+	status, body = post(t, http.DefaultClient, address+"/question/found", "question", "Who has the key?")
+	want(t, "found, without a login", status, body, 200, `action="/login"`)
+	status, body = post(t, browser, address+"/question/found", "question", "Who has the key?")
+	want(t, "found, before the answer", status, body, 200, `href="/note/`+name+`"`)
+	if model.Asked != asked || strings.Contains(body, "Vera") || strings.Contains(body, "of ben") {
+		t.Errorf("found has asked the model or shows too much: %s", body)
+	}
+	if status, body = get(t, browser, address+"/question"); !strings.Contains(body, `src="/static/question.js"`) {
+		t.Errorf("status %d, and the page has no script", status)
+	}
+	if status, _ = get(t, browser, address+"/static/question.js"); status != 200 {
+		t.Errorf("status %d for the script", status)
+	}
+
 	model.Down = true
 	status, body = postJSON(t, browser, address+"/ask", question)
 	want(t, "no model, but the notes", status, body, 503, `"given":["`+name+`"],"error":"the language model gives no answer at the moment"`)

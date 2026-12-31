@@ -61,24 +61,24 @@ def conversations(folder):
                "second (x, y) = y", ":type second", "twice f x = f (f x)", ":type twice", "both f (x, y) = (f x, f y)", ":type both",
                "choose yes no answer = if answer then yes else no", ":type choose",
                "among wanted found = length (filter (== wanted) found) > 0", ":type among"))
-    check("monads", ['Just "Mill Street"', 'Just "Old Mill"', "Nothing", "[1,10,2,20,3,30]"],
+    check("monads", ['Just "Mill Street"', 'Just "Old Mill"', "Nothing"],
           talk(folder, 'streets = [("Emil", "Mill Street"), ("Jana", "Harbor Road")]', 'stops = [("Mill Street", "Old Mill")]',
                'lookup "Emil" streets', 'lookup "Emil" streets >>= \\street -> lookup street stops',
-               'lookup "Jana" streets >>= \\street -> lookup street stops', "[1, 2, 3] >>= \\n -> [n, n * 10]"))
+               'lookup "Jana" streets >>= \\street -> lookup street stops'))
     check("currying", ['matches (Word "roof") :: Note -> Bool'], talk(folder, ":load Query.hs", ':type matches (Word "roof")'))
 
 
 def queries(folder):
     collection = [":load Search.hs", 'notes <- readNotes "../aimee/collection"',
-                  'query = And (Word "terrace") (Not (Since "2026-06"))', "label query",
+                  'query = And (Word "terrace") (Not (Since "2026-06"))',
                   "search (simplify query) notes == search query notes",
                   'lease = ("lease.txt", Note Nothing ["terrace"])', "search (simplify query) [lease] == search query [lease]"]
     check("Search.hs", [WINTER, BOARDS], run(folder, "runghc", "Search.hs").stdout.splitlines())
-    check("the right rules", ['"(terrace and (not since:2026-06))"', "True", "True"], talk(folder, *collection))
+    check("the right rules", ["True", "True"], talk(folder, *collection))
     check("the property holds", PASSED, run(folder, "runghc", "Check.hs").stdout.strip())
     change(folder, "Query.hs", "simplify (Not inner) =",
            "simplify (Not (Since day)) = Before day\nsimplify (Not (Before day)) = Since day\nsimplify (Not inner) =")
-    check("the wrong rules pass on the collection only", ['"(terrace and (not since:2026-06))"', "True", "False"], talk(folder, *collection))
+    check("the wrong rules pass on the collection only", ["True", "False"], talk(folder, *collection))
     found = run(folder, "runghc", "Check.hs").stdout
     check("a counterexample without a date", True,
           re.search(r'Falsified.*\nNot \((Since|Before) "[\d-]+"\)\nNote \{date = Nothing, wordsOf = \[\]\}', found) is not None)

@@ -103,6 +103,17 @@ def splitter(folder):
           (out("split", accent).stdout, run(folder, sys.executable, "words.py", typed=accent).stdout))
 
 
+def start_files(folder):
+    # What the reader completes in the exercise must be built before and after
+    for name, printed in (("a", "Sum of 3 prices: 0"), ("b", "Second price: 240"), ("c", "Total: 275")):
+        check(f"start_{name}.rs is built", 0, rust(folder, f"start_{name}").returncode)
+        check(f"start_{name}.rs", printed, run(folder, f"./start_{name}").stdout.strip())
+    options = ("-g", "-fsanitize=address,undefined")
+    build_c(folder, "splitter/split_start.c", "splitter/split-start", *options)
+    result = run(folder, "./splitter/split-start", typed="x" * 16 + "\n")
+    check("split_start.c: a word of 16 letters is reported", True, "heap-buffer-overflow" in result.stderr)
+
+
 if os.name == "nt":
     print("skipped: the reports of the C compiler on Windows are different")
     sys.exit(77)
@@ -117,4 +128,5 @@ with tempfile.TemporaryDirectory() as temporary:
     rust_answers(copy)
     go_answers(copy)
     splitter(copy)
+    start_files(copy)
 sys.exit(f"{len(failures)} failed" if failures else 0)

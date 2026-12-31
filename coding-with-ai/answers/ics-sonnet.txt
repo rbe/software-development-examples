@@ -1,0 +1,99 @@
+package importer
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// ICS reads a calendar in the iCalendar format (RFC 5545) and returns one note
+// for each event.
+func ICS(text string) ([]Note, error) {
+	text = strings.TrimPrefix(text, "\ufeff")
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	// Join folded lines: drop the line break and the one space or tab after it.
+	text = strings.NewReplacer("\n ", "", "\n\t", "").Replace(text)
+
+	unescape := strings.NewReplacer(`\\`, `\`, `\,`, `,`, `\;`, `;`, `\n`, "\n", `\N`, "\n")
+
+	var (
+		notes   []Note
+		props   map[string]string // properties of the open event, nil outside one
+		nested  int               // depth of components inside the event, like VALARM
+		inEvent bool
+	)
+
+	for _, line := range strings.Split(text, "\n") {
+		end := strings.IndexAny(line, ":;")
+		if end < 0 {
+			continue
+		}
+		name := strings.ToUpper(line[:end])
+
+		// The value follows the first colon that is not inside a quoted parameter.
+		value, quoted := "", false
+	scan:
+		for i := end; i < len(line); i++ {
+			switch line[i] {
+			case '"':
+				quoted = !quoted
+			case ':':
+				if !quoted {
+					value = line[i+1:]
+					break scan
+				}
+			}
+		}
+
+		isEvent := strings.EqualFold(strings.TrimSpace(value), "VEVENT")
+
+		switch {
+		case name == "BEGIN" && isEvent:
+			if inEvent {
+				return nil, errors.New("ics: event without END:VEVENT")
+			}
+			inEvent, nested, props = true, 0, map[string]string{}
+		case !inEvent:
+		case name == "END" && isEvent:
+			summary, ok := props["SUMMARY"]
+			if !ok {
+				return nil, errors.New("ics: event without SUMMARY")
+			}
+			note := Note{Title: unescape.Replace(summary)}
+
+			if start, ok := props["DTSTART"]; ok {
+				day, _, _ := strings.Cut(start, "T")
+				date, err := time.Parse("20060102", day)
+				if err != nil {
+					return nil, fmt.Errorf("ics: invalid DTSTART %q: %w", start, err)
+				}
+				note.Date = date.Format("2006-01-02")
+			}
+
+			var lines []string
+			for _, key := range []string{"LOCATION", "DESCRIPTION"} {
+				if v := props[key]; v != "" {
+					lines = append(lines, unescape.Replace(v))
+				}
+			}
+			note.Text = strings.Join(lines, "\n")
+
+			notes = append(notes, note)
+			inEvent = false
+		case name == "BEGIN":
+			nested++
+		case name == "END":
+			if nested > 0 {
+				nested--
+			}
+		case nested == 0:
+			props[name] = value
+		}
+	}
+
+	if inEvent {
+		return nil, errors.New("ics: event without END:VEVENT")
+	}
+	return notes, nil
+}

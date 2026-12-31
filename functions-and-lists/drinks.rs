@@ -3,7 +3,8 @@ use std::collections::HashMap;
 fn count(names: &[&str]) -> HashMap<String, i32> {
     let mut counts = HashMap::new();
     for name in names {
-        *counts.entry(name.to_string()).or_insert(0) += 1;
+        let number = counts.entry(name.to_string()).or_insert(0);
+        *number += 1;
     }
     counts
 }

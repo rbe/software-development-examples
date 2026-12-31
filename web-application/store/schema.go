@@ -24,24 +24,6 @@ var migrations = []string{
 	CREATE INDEX words_by_document ON words (document_id);`,
 
 	`ALTER TABLE documents ADD COLUMN origin TEXT NOT NULL DEFAULT 'folder';`,
-
-	`CREATE TABLE users (
-		id       INTEGER PRIMARY KEY,
-		name     TEXT NOT NULL UNIQUE,
-		password TEXT NOT NULL -- a hash
-	);
-	CREATE TABLE tokens (
-		hash    TEXT PRIMARY KEY,
-		kind    TEXT NOT NULL CHECK (kind IN ('session', 'device')),
-		user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-		expires INTEGER NOT NULL -- seconds since 1970
-	);
-	CREATE TABLE identities (
-		issuer  TEXT NOT NULL,
-		subject TEXT NOT NULL,
-		user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-		PRIMARY KEY (issuer, subject)
-	);`,
 }
 
 // migrate runs the steps that this database does not have yet.

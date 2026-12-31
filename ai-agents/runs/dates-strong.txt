@@ -1,0 +1,52 @@
+package remind
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"time"
+)
+
+var (
+	// Both patterns take numbers whole, so a longer number can be turned down.
+	isoDate  = regexp.MustCompile(`\d+-\d+-\d+`)
+	dayMonth = regexp.MustCompile(`\b(\d+)\s+(January|February|March|April|May|June|July|August|September|October|November|December)\b(?:\s+(\d+)\b)?`)
+)
+
+// Dates returns the days that text names, as midnight in UTC, sorted and each
+// one once. A day without a year is the first such day that is not before
+// written, the day of the note.
+func Dates(text string, written time.Time) []time.Time {
+	var days []time.Time
+	for _, match := range isoDate.FindAllString(text, -1) {
+		if day, err := time.Parse(time.DateOnly, match); err == nil {
+			days = append(days, day)
+		}
+	}
+
+	year, month, date := written.Date()
+	from := time.Date(year, month, date, 0, 0, 0, 0, time.UTC)
+	for _, match := range dayMonth.FindAllStringSubmatch(text, -1) {
+		if len(match[1]) > 2 {
+			continue
+		}
+		number, _ := strconv.Atoi(match[1])
+		named, _ := time.Parse("January", match[2])
+		first, last := year, year+8 // 29 February can be eight years away
+		if len(match[3]) == 4 {
+			first, _ = strconv.Atoi(match[3])
+			last = first
+		}
+		for y := first; y <= last; y++ {
+			day := time.Date(y, named.Month(), number, 0, 0, 0, 0, time.UTC)
+			exists := day.Month() == named.Month() && day.Day() == number
+			if exists && (len(match[3]) == 4 || !day.Before(from)) {
+				days = append(days, day)
+				break
+			}
+		}
+	}
+
+	slices.SortFunc(days, time.Time.Compare)
+	return slices.CompactFunc(days, time.Time.Equal)
+}

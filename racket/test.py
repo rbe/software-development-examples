@@ -59,6 +59,10 @@ def conversation(folder):
     check("counters", ["1", "2", "1"],
           talk(folder, '(require "counter.rkt")', "(define mugs (make-counter))", "(define plates (make-counter))",
                "(mugs)", "(mugs)", "(plates)"))
+    check("a tail call needs no stack", ['"done"', "50000005000000"],
+          talk(folder, '(require "tail.rkt")', "(down 1000000)", "(total 10000000)"))
+    deep = run(folder, sys.executable, "tail.py")
+    check("Python gives up", (1, "RecursionError: maximum recursion depth exceeded"), (deep.returncode, deep.stderr.splitlines()[-1]))
     (folder / "old.txt").write_text("x", encoding="utf-8")
     check("read keeps the file, eval deletes it", ["'(delete-file \"old.txt\")", "#t", "#f"],
           talk(folder, '(define letter (read (open-input-string "(delete-file \\"old.txt\\")")))', "letter",

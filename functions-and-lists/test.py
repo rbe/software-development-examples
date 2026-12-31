@@ -1,4 +1,4 @@
-"""`python3 aimee.py add TEXT...`, `list`, `find WORD` or `words`; `python3 show.py`, `shorten.py`, `scope.py`, `boxes.py`, `drinks.py`; `go run drinks.go`; `rustc --edition 2024 drinks.rs` and then `./drinks`"""
+"""`python3 aimee.py add TEXT...`, `list`, `find WORD` or `words`; `python3 show.py`, `shorten.py`, `scope.py`, `boxes.py`, `drinks.py`; `go run drinks.go`; `rustc --edition 2024 drinks.rs` and then `./drinks`; in the folder `count`, `go test count.go count_test.go`"""
 import os
 import shutil
 import subprocess
@@ -77,6 +77,16 @@ def small_programs(folder):
         check(f"drinks in {language}", ["tea 3", "coffee 1", "juice 0"], run(folder, command).stdout.splitlines())
 
 
+def exercise_in_go(folder):
+    start = run(folder / "count", ["go", "test", "count.go", "count_test.go"])
+    check("count.go: the test complains about the start file", (True, True),
+          (start.returncode != 0, "got  map[]\nwant map[and:1 milk:1 no:1 tea:3]" in start.stdout.replace("        ", "")))
+    shutil.copy(folder / "count" / "solution" / "count.go", folder / "count")
+    check("count.go: the solution passes", 0, run(folder / "count", ["go", "test", "count.go", "count_test.go"]).returncode)
+    check("count.go: the notes in main", "map[and:1 buy:1 in:1 is:1 milk:1 red:1 tea:2 the:1 tin:1]\n",
+          run(folder / "count", ["go", "run", "count.go"]).stdout)
+
+
 for tool in ("go", "rustc"):
     if not shutil.which(tool):
         print("skipped:", tool, "is missing")
@@ -86,4 +96,5 @@ with tempfile.TemporaryDirectory() as temporary:
     shutil.copytree(HERE, copy)
     small_programs(copy)
     aimee(copy)
+    exercise_in_go(copy)
 sys.exit(f"{len(failures)} failed" if failures else 0)

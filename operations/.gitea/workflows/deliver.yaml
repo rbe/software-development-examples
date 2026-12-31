@@ -1,5 +1,5 @@
 name: deliver
-on: push
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
@@ -8,8 +8,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - name: Merge, for this trial only
+        if: github.event_name == 'pull_request'
+        run: sh delivery/merged.sh
       - name: Test
         run: make check
+      - name: Look for known holes
+        run: make holes
       - name: Build and try the image
         run: sh delivery/image.sh
       - name: Deliver

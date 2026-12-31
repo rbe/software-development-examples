@@ -178,6 +178,15 @@ def in_memory(folder):
         service.stop()
 
 
+def your_turn(folder):
+    """The patch empties the function that the reader writes, and the tests notice."""
+    check("the patch", 0, run(folder, "git", "apply", "parts/your_turn.patch").returncode)
+    result = run(folder, "go", "test", "./core")
+    check("the empty function is red", (1, True), (result.returncode, "TestNoteIsNeverReplaced" in result.stdout))
+    check("the patch taken back", 0, run(folder, "git", "apply", "-R", "parts/your_turn.patch").returncode)
+    check("our function is green", 0, run(folder, "go", "test", "./core").returncode)
+
+
 def parts(folder):
     lines = run(folder, sys.executable, "parts/campsite.py").stdout.splitlines()
     check("campsite.py", ["may pay later: True", "the bar with the number of the gate: False",
@@ -206,6 +215,7 @@ with tempfile.TemporaryDirectory() as temporary:
             print("This test needs libraries from the network, and they could not be fetched:", fetched.stderr, sep="\n")
             sys.exit(77)
     parts(folder)
+    your_turn(folder)
     aimee(folder)
     arrows(folder)
     the_inside(folder)

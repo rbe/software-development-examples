@@ -5,6 +5,7 @@ Stores notes and finds them again. It needs Python 3, Go 1.26.7 or newer and mak
     make            build everything into bin/
     make test       build and run all tests
     make check      what every change must pass: the tests, the formatters, go vet and mypy
+    make holes      look for known holes in Go and its packages, needs the network
     make race       look for data races in the Go packages, needs a C compiler on Linux
     make clean      delete bin/
 
@@ -210,7 +211,9 @@ On the server, in the folder `aimee`:
 
 | Command | What it does |
 |---|---|
+| `sh delivery/merged.sh` | only for a pull request: merges `main` into it for this trial, so that the tests see the result |
 | `make check` | tests, formatters, `go vet`, `mypy` |
+| `make holes` | asks the Go vulnerability database about Go and all packages |
 | `sh delivery/image.sh` | builds the image `localhost/aimee:COMMIT` and starts it once with the invented notes |
 | `sh delivery/deliver.sh` | sends the image to the server, switches over, and asks from outside which version answers. Needs `AIMEE_NAME` and `DELIVERY_KEY` |
 | `sh delivery/server.sh` | shows how the files on the server differ from Git; with `apply`, it makes them alike. You run this one, not the pipeline |

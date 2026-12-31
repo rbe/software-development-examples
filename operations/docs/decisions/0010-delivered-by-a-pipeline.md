@@ -9,6 +9,7 @@ Aimee was brought to the server by hand, with a dozen commands. Each of them can
 ## Decision
 
 - Every change is tested by a pipeline. What is on `main` and passes is delivered at once.
+- A pull request is tested in the state that `main` would have after the merge (added on 31 December 2026).
 - The steps are scripts and targets of `make`. The file for the Git service only calls them, so that we can change the service.
 - The image is built once, named after its commit, tried out, and this very image is delivered.
 - The key of the pipeline can only load an image, switch over, and go back.
@@ -19,5 +20,6 @@ Aimee was brought to the server by hand, with a dozen commands. Each of them can
 ## Consequences
 
 - A delivery takes about a minute, and visitors wait a second or two while the versions change.
+- A known hole stops a delivery, also one that others found overnight in a package that nobody has touched.
 - Whoever may push to the repository can deliver. The account there needs a second factor.
-- `before.tar` and the folder `failed` hold private notes and belong into the plan for deleting.
+- `before.tar` and the folder `failed` hold private notes and belong in the plan for deleting.

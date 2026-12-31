@@ -50,6 +50,15 @@ def toys(folder):
     check("our tests find the fault of the AI", ("3 failed, 3 passed", [f"test_fee.py::test_late_fee[{case}]" for case in ("14-0", "15-50", "23-450")]),
           with_fault(folder, "test_fee.py", "from fee import", "from fee_ai import", "test_fee.py"))
 
+    watch = ("-m", "trace", "--count", "--missing", "--module", "pytest", "-q")
+    for tests, cover, first in (("test_fee_ai.py", "cover", "    1: "), ("test_less.py", "less", ">>>>>> ")):
+        if tests == "test_less.py":
+            text = (folder / "test_fee_ai.py").read_text(encoding="utf-8")
+            (folder / tests).write_text(text.replace("def test_on_time():\n    assert late_fee(3) == 0\n", ""), encoding="utf-8")
+        run(folder, sys.executable, *watch[:4], "--coverdir", cover, *watch[4:], tests)
+        lines = (folder / cover / "fee_ai.cover").read_text(encoding="utf-8").splitlines()
+        check(f"coverage with {tests}", [first + "        return 0"], [line for line in lines if line.endswith("return 0")])
+
     program = str(folder / ("fee.exe" if os.name == "nt" else "fee"))
     check("Go: green", 0, run(folder, "go", "test", "fee.go", "fee_test.go").returncode)
     run(folder, "rustc", "--edition", "2024", "--test", "fee.rs")

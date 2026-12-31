@@ -133,6 +133,18 @@ def exercise(folder):
         service.stop()
     path.write_text(text, encoding="utf-8")
 
+    # Part D: the answer of the model, put in as it came
+    answer = (folder / "parts" / "from-ai" / "title-counts-double.md").read_text(encoding="utf-8").split("```go\n")[1].split("```")[0]
+    ours = text[text.index("// score adds up"):text.index("// excerpt returns")]
+    replaced(path, ours, answer + "\n")
+    check("the answer of the model, and all tests pass", 0, run(folder, "make", "test").returncode)
+    service = Service(folder)
+    try:
+        check("river with the answer of the model", ["Beer garden by the river", "Bank"], service.titles("river"))
+    finally:
+        service.stop()
+    path.write_text(text, encoding="utf-8")
+
     path = folder / "cmd" / "aimeed" / "main.go"
     text = replaced(path, "\t\td.Index()\n", "")
     check("without Index, it still compiles", 0, run(folder, "make").returncode)

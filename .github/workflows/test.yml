@@ -65,7 +65,10 @@ jobs:
       - run: python -m pip install pytest mypy
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends podman-compose ghc libghc-quickcheck2-dev
       # The machine has a second GHC, without QuickCheck. The one of Ubuntu lies in /usr/bin
-      - run: for tool in ghc ghci runghc ghc-pkg; do sudo ln -sf "/usr/bin/$tool" "/usr/local/bin/$tool"; done
+      - run: |
+          mkdir ~/ghc
+          ln -s /usr/bin/ghc /usr/bin/ghci /usr/bin/runghc /usr/bin/ghc-pkg ~/ghc/
+          echo "$HOME/ghc" >> "$GITHUB_PATH"
       - name: Fetch Pharo, Dafny, Lean and the TLA+ tools
         if: contains(matrix.chapters, 'haskell')
         run: |

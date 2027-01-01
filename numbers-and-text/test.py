@@ -7,6 +7,9 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 NOTES = (HERE / "notes.txt").read_text(encoding="utf-8").splitlines()
 USAGE = "Aimee knows these commands: add TEXT..., list, find WORD, words"
 BIGGEST = 2147483647
@@ -22,7 +25,7 @@ def check(name, expected, found):
 
 
 def run(folder, *command, typed=""):
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=60,
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=60,
                           env={**os.environ, "PYTHONUTF8": "1"})
 
 
@@ -80,7 +83,7 @@ def overflow(folder):
         return [run(folder, *command, days).stdout.strip() for days in ("24", "25", "50")]
 
     def build(*command):
-        subprocess.run(command, cwd=folder, check=True)
+        subprocess.run(systems.command(folder, command), cwd=folder, check=True)
 
     right = "24 days = 2073600000 milliseconds"
     wrapped = [right, "25 days = -2134967296 milliseconds", "50 days = 25032704 milliseconds"]
@@ -93,6 +96,9 @@ def overflow(folder):
     build("rustc", "-O", "--edition", "2024", "days_checked.rs")
     check("days_checked.rs", [right, "25 days are too many for this program.", "50 days are too many for this program."],
           answers("./days_checked"))
+    if systems.WINDOWS:
+        print("left out: days.c and grows.c, because Windows has no cc")
+        return
     # C promises nothing for an overflow, so only the report of the compiler's own check is compared.
     build("cc", "-fsanitize=undefined", "days.c", "-o", "days")
     check("days.c", right, run(folder, "./days", "24").stdout.strip())
@@ -104,10 +110,7 @@ def overflow(folder):
     check("grows.c: overflow reported", True, "signed integer overflow" in run(folder, "./grows", str(BIGGEST)).stderr)
 
 
-if os.name == "nt":
-    print("skipped: the C part needs the command cc, which Windows does not have")
-    sys.exit(77)
-for tool in ("cc", "go", "rustc"):
+for tool in systems.TOOLS:
     if not shutil.which(tool):
         print("skipped:", tool, "is missing")
         sys.exit(77)

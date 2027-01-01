@@ -9,7 +9,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 WINTER, ROOF, PASSPORT = "2026-01-25-winter-terrace.txt", "2026-06-11-roof-cafe.txt", "2026-03-09-passport.txt"
+# The chapter says this name for Windows, and halve.py needs it in full.
+REPLAY = "bin/replay.exe" if systems.WINDOWS else "bin/replay"
 failures = []
 
 
@@ -23,11 +28,11 @@ def check(name, expected, found):
 
 def run(folder, *command, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **more}
-    return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
 
 
 def replay(folder, log, query, **more):
-    return run(folder, "bin/replay", "collection", log, query, **more)
+    return run(folder, REPLAY, "collection", log, query, **more)
 
 
 def the_missing_note(folder):
@@ -45,7 +50,7 @@ def the_missing_note(folder):
 
 
 def halving(folder, query, names):
-    result = run(folder, sys.executable, "halve.py", "service.log", "bin/replay", "collection", "small.log", query)
+    result = run(folder, sys.executable, "halve.py", "service.log", str(Path(REPLAY)), "collection", "small.log", query)
     small = (folder / "small.log").read_text(encoding="utf-8").splitlines()
     check(f"halve.py: {query}", (0, names), (result.returncode, [line.split("name=")[1] for line in small]))
 
@@ -74,23 +79,27 @@ def fuzzing(folder):
     check("the quoted date is refused", 2, replay(folder, "service.log", quoted).returncode)
 
 
-def three_languages(folder):
-    lists = run(folder, sys.executable, "gather.py").stdout.splitlines()
-    check("gather.py", ["['winter.txt', 'boards.txt']", "['winter.txt', 'boards.txt', 'pool.txt']"], lists)
+def the_crash(folder):
+    if systems.WINDOWS:
+        print("left out: setting.c, because Windows has no cc")
+        return
     run(folder, "cc", "-g", "-o", "setting", "setting.c")
     env = {name: value for name, value in os.environ.items() if name != "AIMEE_NOTES"}
     check("setting.c crashes", True, subprocess.run([folder / "setting"], env=env, capture_output=True).returncode < 0)
     check("setting.c with a setting", "The path needs 16 bytes.\n", run(folder, "./setting", AIMEE_NOTES="notes").stdout)
+
+
+def three_languages(folder):
+    lists = run(folder, sys.executable, "gather.py").stdout.splitlines()
+    check("gather.py", ["['winter.txt', 'boards.txt']", "['winter.txt', 'boards.txt', 'pool.txt']"], lists)
+    the_crash(folder)
     run(folder, "rustc", "--edition", "2024", "-g", "newest.rs")
     panic = run(folder, "./newest", RUST_BACKTRACE="1")
     check("newest.rs panics", (101, True, True), (panic.returncode, "subtract with overflow" in panic.stderr, "newest::newest" in panic.stderr))
 
 
-if sys.platform != "linux":
-    print("This test uses crashes and messages as they are on Linux.")
-    sys.exit(77)
-if None in map(shutil.which, ("go", "rustc", "cc")):
-    print("This test needs Go, Rust and a C compiler.")
+if None in map(shutil.which, systems.TOOLS):
+    print("This test needs Go, Rust and, except on Windows, make and a C compiler.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary) / "practice"

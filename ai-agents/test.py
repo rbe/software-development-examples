@@ -14,6 +14,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 VERSION = "2026-07-28"
 META = {"io.modelcontextprotocol/protocolVersion": VERSION, "io.modelcontextprotocol/clientCapabilities": {}}
 failures = []
@@ -29,12 +32,12 @@ def check(name, expected, found):
 
 def run(folder, *command, typed=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=900, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=900, env=env)
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    tests = systems.make(run, folder, "test")
     last = tests.stdout.splitlines()[-1]
     check("make test", (0, True), (tests.returncode, re.match(r"\d+ passed, 3 xfailed", last) is not None))
     named = set(re.findall(r"`(Test\w+)`", (folder / "docs/threats.md").read_text(encoding="utf-8")))
@@ -49,12 +52,12 @@ def database(folder):
     shutil.copy(folder / "trials/choir-trip.txt", folder / "collection/2026-09-01-choir-trip.txt")
     for name, password in (("juna", "correct horse battery staple"), ("tilda", "tilda sails when it rains")):
         check(f"user {name}", 0, run(folder, "bin/aimeed", "user", name, typed=password + "\n", AIMEE_DB="practice.db").returncode)
-    service = subprocess.Popen(["bin/aimeed"], cwd=folder, stdout=subprocess.PIPE, encoding="utf-8",
+    service = systems.start(folder, "bin/aimeed", stdout=subprocess.PIPE, encoding="utf-8",
                                env={**os.environ, "AIMEE_DB": "practice.db", "AIMEE_OWNER": "juna", "AIMEE_NOTES": "collection", "AIMEE_PORT": "0"})
     for line in service.stdout:
         if line.startswith("Listening"):
             break
-    service.terminate()
+    systems.stop(service)
     service.communicate(timeout=15)
 
 
@@ -62,7 +65,7 @@ def ask_mcp(folder, owner, *requests):
     """Sends all requests at once and returns the answers by their number."""
     lines = [json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": {**params, "_meta": META}})
              for number, (method, params) in enumerate(requests, 1)]
-    server = subprocess.Popen(["bin/aimee-mcp"], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
+    server = systems.start(folder, "bin/aimee-mcp", stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
                               env={**os.environ, "AIMEE_DB": "practice.db", "AIMEE_OWNER": owner})
     server.stdin.write("\n".join(lines) + "\n")
     server.stdin.flush()
@@ -171,10 +174,7 @@ def strong(folder):
 
 
 def main():
-    if sys.platform != "linux":
-        print("The fence and the links in the tests work in the way of Linux. Try the programs by hand.")
-        sys.exit(77)
-    missing = [tool for tool in ("go", "cargo", "make", "gcc") if shutil.which(tool) is None]
+    missing = [tool for tool in systems.TOOLS if shutil.which(tool) is None]
     missing += [name for name in ("pytest",) if find_spec(name) is None]
     if missing:
         print("Missing:", ", ".join(missing))

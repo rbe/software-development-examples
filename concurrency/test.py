@@ -2,7 +2,6 @@
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -13,6 +12,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 failures = []
 
 
@@ -26,15 +28,16 @@ def check(name, expected, found):
 
 def run(folder, *command, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    if not systems.WINDOWS:
+        check("a second make does nothing", True, systems.nothing_to_do(run(folder, "make").stdout))
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "50 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
 
 
 def put(path, text):
@@ -48,7 +51,7 @@ def the_service(folder):
     notes = folder / "watched"
     shutil.copytree(folder / "collection", notes)
     env = {**os.environ, "AIMEE_NOTES": str(notes), "AIMEE_INTERVAL": "50ms", "AIMEE_WORKERS": "3"}
-    service = subprocess.Popen([folder / "bin" / "aimeed"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    service = systems.start(folder, "bin/aimeed", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, encoding="utf-8", env=env)
 
     def ask(text):
@@ -71,7 +74,7 @@ def the_service(folder):
     check("a broken note", ["changed: 2026-09-01-ladder.txt"], lines(1))
     ask("zebra")
     check("its old text is gone", ["Found: 0"], lines(1))
-    service.send_signal(signal.SIGTERM)
+    systems.stop(service)
     rest, problems = service.communicate(timeout=10)
     check("it stops cleanly", ("Stopped.\n", 0), (rest, service.returncode))
     check("the problem is reported", "Skipped: 2026-09-01-ladder.txt is not in UTF-8\n", problems)
@@ -96,8 +99,11 @@ def races(folder):
     for name, output in (("rides_lock.go", "2000000 of 2000000\n"), ("rides_channel.go", "map[north:1000000 south:1000000]\n")):
         result = run(folder, "go", "run", "-race", name)
         check(name, (0, output, ""), (result.returncode, result.stdout, result.stderr))
-    run(folder, "cc", "-O1", "-o", "rides-c", "rides.c")
-    check("the race in C runs", True, run(folder, "./rides-c").stdout.endswith(" of 2000000\n"))
+    if systems.WINDOWS:
+        print("left out: rides.c, because Windows has no cc")
+    else:
+        run(folder, "cc", "-O1", "-o", "rides-c", "rides.c")
+        check("the race in C runs", True, run(folder, "./rides-c").stdout.endswith(" of 2000000\n"))
     refused = run(folder, "rustc", "--edition", "2024", "rides.rs")
     check("Rust refuses the race", (1, True), (refused.returncode, "error[E0499]" in refused.stderr))
     run(folder, "rustc", "--edition", "2024", "rides_fixed.rs")
@@ -128,6 +134,9 @@ def others(folder):
     answer = run(folder, sys.executable, "waiting.py").stdout.splitlines()
     check("waiting.py", ["north: ready", "south: ready", "west: ready"], answer[:3])
     check("waiting together is shorter", True, float(answer[5].split()[-2]) < float(answer[3].split()[-2]))
+    if systems.WINDOWS:
+        print("left out: too many open files, because PowerShell has no ulimit")
+        return
     run(folder, sys.executable, "big.py", "big", "300")
     run(folder, "go", "build", "-o", "bin/", "crowd.go")
     crowd = run(folder, "sh", "-c", "ulimit -n 64; bin/crowd big").stdout.split()
@@ -144,13 +153,10 @@ def let_it_crash(folder):
     check("and its end is reported", True, "ArithmeticError" in result.stdout + result.stderr)
 
 
-if sys.platform != "linux":
-    print("This test uses signals, limits and messages as they are on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:

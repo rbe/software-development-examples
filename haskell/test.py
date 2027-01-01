@@ -110,16 +110,17 @@ def memory(folder):
     check("the lazy sum needs far more memory", True, used["Fold"] > 20 * used["Strict"])
 
 
-if sys.platform != "linux":
-    print("This test was written for Linux: elsewhere, GHC and QuickCheck are installed in another way.")
-    sys.exit(77)
-if shutil.which("ghc") is None or run(HERE, "ghc-pkg", "latest", "QuickCheck").returncode != 0:
-    print("This test needs GHC and QuickCheck.")
+if shutil.which("ghc") is None:
+    print("This test needs GHC.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary) / "haskell"
     shutil.copytree(HERE, folder, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(COLLECTION, Path(temporary) / "aimee" / "collection")
+    if run(folder, "ghc-pkg", "latest", "QuickCheck").returncode != 0:  # the step for macOS and Windows
+        if shutil.which("cabal") is None or run(folder, "cabal", "install", "--lib", "QuickCheck", "directory", "--package-env", ".").returncode != 0:
+            print("This test needs QuickCheck, or cabal and the network to fetch it.")
+            sys.exit(77)
     conversations(folder)
     queries(folder)
     ranking(folder)

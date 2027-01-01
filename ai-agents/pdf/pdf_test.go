@@ -56,6 +56,8 @@ func TestFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The library knows no drives: it calls C:\notes\a.pdf on Windows /notes/a.pdf.
+	path = filepath.ToSlash(strings.TrimPrefix(path, filepath.VolumeName(path)))
 	library, err := start(context.Background())
 	if err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -29,7 +30,11 @@ func open(t *testing.T, path string) *Store {
 
 func empty(t *testing.T) *Store {
 	t.Helper()
-	return open(t, filepath.Join(t.TempDir(), "a b?ü#%.db"))
+	name := "a b?ü#%.db"
+	if runtime.GOOS == "windows" {
+		name = "a bü#%.db" // no file there may have a question mark in its name
+	}
+	return open(t, filepath.Join(t.TempDir(), name))
 }
 
 // content returns a document that is ready for the store.

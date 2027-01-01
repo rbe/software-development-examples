@@ -173,9 +173,6 @@ def days(folder):
 if shutil.which("go") is None or find_spec("pytest") is None:
     print("This test needs Go and pytest.")
     sys.exit(77)
-if os.name == "nt":
-    print("This test was written for Linux and macOS. It starts programs without the ending .exe.")
-    sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary) / "aimee"
     shutil.copytree(HERE, folder, ignore=shutil.ignore_patterns("__pycache__", "bin", "collection"))

@@ -9,6 +9,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 LONG = "Kraftfahrzeughaftpflichtversicherung"
 CHECKED = ("-g", "-fsanitize=address,undefined")
 failures = []
@@ -23,7 +26,7 @@ def check(name, expected, found):
 
 
 def run(folder, *command, typed=""):
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", errors="replace",
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", errors="replace",
                           timeout=120,
                           env={**os.environ, "PYTHONUTF8": "1", "ASAN_OPTIONS": "detect_stack_use_after_return=1"})
 
@@ -33,7 +36,7 @@ def build_c(folder, source, target, *options):
 
 
 def rust(folder, name):
-    return run(folder, "rustc", "--edition", "2024", f"{name}.rs", "-o", name)
+    return run(folder, "rustc", "--edition", "2024", f"{name}.rs", "-o", name + (".exe" if systems.WINDOWS else ""))
 
 
 def faulty_c(folder):
@@ -114,19 +117,19 @@ def start_files(folder):
     check("split_start.c: a word of 16 letters is reported", True, "heap-buffer-overflow" in result.stderr)
 
 
-if os.name == "nt":
-    print("skipped: the reports of the C compiler on Windows are different")
-    sys.exit(77)
-for tool in ("cc", "go", "rustc"):
+for tool in systems.TOOLS:
     if not shutil.which(tool):
         print("skipped:", tool, "is missing")
         sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
     copy = Path(temporary).resolve() / "code"
     shutil.copytree(HERE, copy)
-    faulty_c(copy)
     rust_answers(copy)
     go_answers(copy)
-    splitter(copy)
-    start_files(copy)
+    if systems.WINDOWS:
+        print("left out: the programs in C, because for them the chapter goes to Linux, under WSL")
+    else:
+        faulty_c(copy)
+        splitter(copy)
+        start_files(copy)
 sys.exit(f"{len(failures)} failed" if failures else 0)

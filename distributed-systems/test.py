@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,9 @@ from urllib.parse import urlencode
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 PASSWORD = "correct horse battery staple"
 KEY = "practice key, only for this book"
 ORGAN = "2026-10-02-organ.txt"
@@ -31,7 +35,7 @@ def check(name, expected, found):
 
 def run(folder, *command, typed=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", "AIMEE_SYNC_KEY": KEY, **more}
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=600, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=600, env=env)
 
 
 class Program:
@@ -39,7 +43,7 @@ class Program:
 
     def __init__(self, folder, ready, *command, **more):
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "AIMEE_SYNC_KEY": KEY, **more}
-        self.process = subprocess.Popen(command, cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
+        self.process = systems.start(folder, *command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
         self.start = ""
         while ready not in self.start:
             line = self.process.stdout.readline()
@@ -48,8 +52,19 @@ class Program:
             self.start += line
 
     def stop(self):
-        self.process.terminate()
+        systems.stop(self.process)
         return self.process.communicate(timeout=15)[0]
+
+
+def listening(port):
+    """Waits until a program takes connections. On macOS, Python's server first asks for the name of the computer, which can take seconds."""
+    for _ in range(300):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+            return
+        except OSError:
+            time.sleep(0.1)
+    raise RuntimeError(f"nobody listens on port {port}")
 
 
 def serve(folder):
@@ -61,10 +76,10 @@ def once(folder, device="train", port=8070):
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
     for name in ("sync", "sync/folder", "sync/wire"):
         imports = run(folder, "go", "list", "-f", '{{join .Imports " "}}', "./" + name).stdout.split()
         own = {path for path in imports if path.startswith("example.org/")}
@@ -106,7 +121,7 @@ def the_line(folder):
     for fault, arrived in (("request", False), ("answer", True)):
         write(folder, "train", f"Tuned, {fault}.\n")
         line = Program(folder, "", sys.executable, "trials/line.py", "8071", "127.0.0.1:8070", fault)
-        time.sleep(1)
+        listening(8071)
         try:
             result = once(folder, port=8071)
             check(f"{fault} lost: the error", (1, True), (result.returncode, result.stderr.endswith("EOF\n")))
@@ -136,7 +151,7 @@ def devices(folder):
         workshop.stop()
     check("nobody answers", True, "[nobody answers; copy, " in run(folder, *peek, "0").stdout)
     result = once(folder)
-    check("the workshop is gone", (1, True), (result.returncode, "connection refused" in result.stderr))
+    check("the workshop is gone", (1, True), (result.returncode, systems.REFUSED in result.stderr))
 
     write(folder, "workshop", "Organ, St. Anne\n\nTuned to 442 Hz. Next visit: 3 March.\n")
     write(folder, "train", "Organ, St. Anne\n\nTuned to 440 Hz.\n")
@@ -171,6 +186,9 @@ def wrong_key():
 
 def clocks(folder):
     """cp -u trusts the clocks: the change of the clock that is ahead wins."""
+    if sys.platform != "linux":  # the chapter marks these commands for Linux
+        print("left out: cp -u, which only Linux has")
+        return
     for name in ("one", "two"):
         (folder / name).mkdir()
     (folder / "one" / "note.txt").write_text("first change\n", encoding="utf-8")
@@ -189,7 +207,8 @@ def retries(folder):
     for fault, often, status, kept in (("answer", "1", 0, 2), ("answer", "9", 1, 4), ("request", "1", 0, 1)):
         inbox = Program(folder, "", sys.executable, "trials/inbox.py", "8095")
         line = Program(folder, "", sys.executable, "trials/line.py", "8096", "127.0.0.1:8095", fault, often)
-        time.sleep(1)
+        listening(8095)
+        listening(8096)
         try:
             result = run(folder, sys.executable, "trials/retry_ai.py", "http://127.0.0.1:8096/notes", "Bellows checked.")
         finally:
@@ -217,13 +236,10 @@ def faults(folder):
     replaced(folder, "sync/version.go", "return a.Device < b.Device", "return false", "TestMergeGivesTheSameOnBothSides")
 
 
-if sys.platform != "linux":
-    print("This test uses make and the libraries as they are on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:

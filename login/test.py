@@ -16,6 +16,9 @@ from urllib.parse import quote, urlencode
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 PASSWORD = "correct horse battery staple"
 failures = []
 
@@ -30,15 +33,16 @@ def check(name, expected, found):
 
 def run(folder, *command, typed=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=600, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=600, env=env)
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    if not systems.WINDOWS:
+        check("a second make does nothing", True, systems.nothing_to_do(run(folder, "make").stdout))
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "50 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
     for name in ("practice", "stranger"):
         check(f"{name}.go is in order", 0, run(folder, "go", "vet", f"trials/{name}.go").returncode)
     if shutil.which("node"):
@@ -50,7 +54,7 @@ class Service:
 
     def __init__(self, folder):
         env = {**os.environ, "AIMEE_NOTES": "collection", "AIMEE_PORT": "0"}
-        self.process = subprocess.Popen([folder / "bin" / "aimeed"], cwd=folder, env=env, stdout=subprocess.PIPE, encoding="utf-8")
+        self.process = systems.start(folder, "bin/aimeed", env=env, stdout=subprocess.PIPE, encoding="utf-8")
         line = ""
         while not line.startswith("Listening on "):
             line = self.process.stdout.readline()
@@ -122,7 +126,7 @@ def the_service(folder):
         answer, _ = service.ask("POST", "/login", {"name": "noor", "password": PASSWORD})
         check("the owner's browser", (303, "/"), (answer.status, answer.headers["Location"]))
     finally:
-        service.process.terminate()
+        systems.stop(service.process)
         rest = service.process.communicate(timeout=15)[0]
     check("it stops cleanly", True, rest.endswith("Stopped.\n"))
 
@@ -146,8 +150,8 @@ def without(folder):
 
 
 def stranger(folder):
-    run(folder, "go", "build", "-o", "bin/stranger", "trials/stranger.go")
-    process = subprocess.Popen([folder / "bin" / "stranger"], stderr=subprocess.DEVNULL)
+    run(folder, "go", "build", "-o", "bin/", "trials/stranger.go")
+    process = systems.start(folder, "bin/stranger", stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
             try:
@@ -160,17 +164,14 @@ def stranger(folder):
         else:
             check("the careless page", "an answer", "none")
     finally:
-        process.terminate()
+        systems.stop(process)
         process.wait()
 
 
-if sys.platform != "linux":
-    print("This test uses make and the libraries as they are on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:

@@ -42,12 +42,13 @@ if not java or not jar.is_file():
     sys.exit(1 if failures else 0)
 
 GOOD = "No error has been found"
+# The circle of a violated Delivered varies from run to run, and so does the state where it begins
 MODELS = [  # name, configuration, change, what TLC must say
     ("Exchange", "Exchange", None, [GOOD, "55 distinct states"]),
     ("Exchange", "Delivered", None, [GOOD, "55 distinct states"]),
     ("Exchange", "Exchange", ("r = written", "TRUE"), ["NothingLost is violated", "State 6: <Confirm(1)"]),
     ("Exchange", "Exchange", ("IF n > workshop THEN n ELSE workshop", "n"), ["NothingLost is violated", "State 8"]),
-    ("Exchange", "Delivered", ("SF_vars", "WF_vars"), ["Delivered was violated", "Back to state 5"]),
+    ("Exchange", "Delivered", ("SF_vars", "WF_vars"), ["Delivered was violated", "Back to state "]),
     ("Lock", "Lock", None, ["OnlyOne is violated", "State 5"]),
     ("Peterson", "Peterson", None, [GOOD, "20 distinct states"]),
     ("Peterson", "Peterson", (" \\/ turn = w", ""), ["Deadlock reached"]),

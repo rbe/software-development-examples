@@ -1,5 +1,6 @@
 # A search tree: smaller values to the left of a node, larger ones to the right.
 from random import Random
+from time import perf_counter
 from measure import milliseconds
 
 
@@ -42,6 +43,15 @@ def plant(values):
     return tree
 
 
+def planted(names):
+    # Says how long planting takes. The first half of the line appears at once, because of flush.
+    print(f"planting {len(names)} names ...", end=" ", flush=True)
+    start = perf_counter()
+    tree = plant(names)
+    print(f"{perf_counter() - start:.2f} s")
+    return tree
+
+
 def ask(tree, value):
     for _ in range(100):
         contains(tree, value)
@@ -56,6 +66,6 @@ if __name__ == "__main__":
 
     names = [f"note-{number:04}" for number in range(10_000)]
     # The last name of all, asked 100 times
-    print("sorted:  ", milliseconds(ask, plant(names), "note-9999"), "ms")
+    print("sorted:  ", milliseconds(ask, planted(names), "note-9999"), "ms")
     Random(1).shuffle(names)
-    print("shuffled:", milliseconds(ask, plant(names), "note-9999"), "ms")
+    print("shuffled:", milliseconds(ask, planted(names), "note-9999"), "ms")

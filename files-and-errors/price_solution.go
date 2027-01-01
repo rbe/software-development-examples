@@ -1,4 +1,4 @@
-// Part D of the exercise, solved: parse_price from price.py in Go.
+// One solution of the exercise, part D: parse_price from price.py in Go.
 package main
 
 import (

@@ -54,12 +54,9 @@ func (s *server) reply(w http.ResponseWriter, r *http.Request, user login.User) 
 func (s *server) found(w http.ResponseWriter, r *http.Request, user login.User) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxForm)
 	text := r.PostFormValue("question")
-	hits, err := s.aimee.Search(r.Context(), core.Owner(user.ID), "both", text)
-	if err != nil {
-		hits, _ = s.aimee.Search(r.Context(), core.Owner(user.ID), "words", text)
-	}
+	hits, _ := s.aimee.Fitting(r.Context(), core.Owner(user.ID), text)
 	a := answer{Title: "Ask", User: user.Name, Question: text, Message: "The language model is reading ..."}
-	for _, hit := range hits[:min(len(hits), 5)] {
+	for _, hit := range hits {
 		a.Reply.Given = append(a.Reply.Given, core.Note{Name: hit.Source, Title: hit.Title})
 	}
 	show(w, r, http.StatusOK, "question.html", a)

@@ -1,4 +1,4 @@
-// Part D of the exercise, solved: count the words of all notes in Go.
+// One solution of the exercise, part D: count the words of all notes in Go.
 package main
 
 import (

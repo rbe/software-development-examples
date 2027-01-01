@@ -77,7 +77,7 @@ def structures(folder):
     check("tree.py", ["1999", "    spring", "2000", "Files: 5"], python(folder, "tree.py", "diary").stdout.splitlines())
 
     # Times differ everywhere, so only the shape of the output and clear differences count.
-    for name, lines in (("slow.py", 3), ("compare.py", 12), ("lists.py", 10), ("lookup.py", 12), ("search_tree.py", 4)):
+    for name, lines in (("slow.py", 3), ("compare.py", 12), ("lists.py", 10), ("lookup.py", 15), ("search_tree.py", 6)):
         result = python(folder, name)
         check(f"{name}: runs", (0, lines), (result.returncode, len(result.stdout.splitlines())))
         numbers = [float(number) for number in re.findall(r"\d+\.\d{4}", result.stdout)]

@@ -70,7 +70,7 @@ Without a model, Aimee searches for words. With one, it also finds a note that s
     python3 embed/service.py
     AIMEE_EMBED=http://127.0.0.1:8060 bin/aimeed
 
-Each of the last three needs a terminal of its own, or let `python3 servers.py` start the two servers in one and stop them with Ctrl and C. The interface then knows more ways to search: `by=meaning`, and `by=both` for words and meaning, which is the first choice on the search page. `by=words` finds the notes with any of the words and needs no model. While the model does not answer, `meaning` and `both` get the status 503, and the others work as before. New and changed notes get their vectors a moment later. If the name of the model (`--alias`) changes, all vectors are made again.
+Each of the last three needs a terminal of its own, or let `python3 servers.py` start the two servers in one, on the ports from the settings below, and stop them with Ctrl and C. The interface then knows more ways to search: `by=meaning`, and `by=both` for words and meaning, which is the first choice on the search page. `by=words` finds the notes with any of the words and needs no model. While the model does not answer, `meaning` and `both` get the status 503, and the others work as before. New and changed notes get their vectors a moment later. If the name of the model (`--alias`) changes, all vectors are made again.
 
 `python3 clients/evaluate.py collection/questions.tsv` measures how good each way is. It needs `AIMEE_SESSION`, as `ask.py` does.
 

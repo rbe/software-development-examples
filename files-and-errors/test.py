@@ -1,4 +1,4 @@
-"""`python3 aimee.py --notes ../collection find terrace`, and the same with `list`, `words` or `add TEXT...`; `python3 move.py`; `python3 change_all.py FOLDER OLD NEW`; `python3 change.py OLD NEW`, which can lose `notes.txt` on purpose; `python3 ask.py`; `python3 price.py 240 0 -5 "35 euros"`; `python3 title.py FILE...`; `go run title.go FILE...`; `rustc --edition 2024 title.rs` and then `./title FILE...`; in the folder `price`, `go test price.go price_test.go`"""
+"""`python3 aimee.py --notes ../collection find terrace`, and the same with `list`, `words` or `add TEXT...`; `python3 move.py`; `python3 change_all.py FOLDER OLD NEW`; `python3 change.py OLD NEW`, which can lose `notes.txt` on purpose; `python3 ask.py`; `python3 price.py 240 0 -5 "35 euros"`; `python3 title.py FILE...`; `go run title.go FILE...`; `rustc --edition 2024 title.rs` and then `./title FILE...`; `go test price_solution.go price_test.go`, and with `price.go`, the start of the exercise, a red test"""
 import os
 import shutil
 import subprocess
@@ -145,10 +145,8 @@ def small_programs(folder):
     for text, last in (("-5", "price.PriceError: a price cannot be -5"), ("35 euros", "ValueError: invalid literal for int() with base 10: '35 euros'")):
         result = python(folder, "-c", f"from price import parse_price; parse_price({text!r})")
         check(f"parse_price raises for {text}", last, result.stderr.splitlines()[-1])
-    go_test = ("go", "test", "price.go", "price_test.go")
-    check("price.go: the test complains about the start file", True, run(folder / "price", *go_test).returncode != 0)
-    shutil.copy(folder / "price" / "solution" / "price.go", folder / "price")
-    check("price.go: the solution passes", 0, run(folder / "price", *go_test).returncode)
+    check("price.go: the start is red", 1, run(folder, "go", "test", "price.go", "price_test.go").returncode)
+    check("price_solution.go: green", 0, run(folder, "go", "test", "price_solution.go", "price_test.go").returncode)
     result = python(folder, "ask.py")
     check("ask.py: end of input", (1, "No price, nothing to calculate."), (result.returncode, result.stderr.strip()))
 

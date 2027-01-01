@@ -124,17 +124,23 @@ func (a *Aimee) byDate(ctx context.Context, owner Owner, question, today string,
 	return text, hits
 }
 
-// give chooses the notes for the model: first those that the query and the question have both found,
-// then the rest of the query, then the rest of the question.
-func (a *Aimee) give(ctx context.Context, owner Owner, question string, chosen []Hit) ([]Note, error) {
+// Fitting returns the notes that fit the question itself best, at most as many as the model gets.
+// It asks no language model. Without the search by meaning, the words decide alone.
+func (a *Aimee) Fitting(ctx context.Context, owner Owner, question string) ([]Hit, error) {
 	hits, err := a.ways.Find(ctx, owner, "both", question)
 	if errors.Is(err, ErrNoMeaning) || errors.Is(err, ErrUnknown) {
 		hits, err = a.ways.Find(ctx, owner, "words", question)
 	}
+	return hits[:min(len(hits), handed)], err
+}
+
+// give chooses the notes for the model: first those that the query and the question have both found,
+// then the rest of the query, then the rest of the question.
+func (a *Aimee) give(ctx context.Context, owner Owner, question string, chosen []Hit) ([]Note, error) {
+	hits, err := a.Fitting(ctx, owner, question)
 	if err != nil {
 		return nil, err
 	}
-	hits = hits[:min(len(hits), handed)]
 	twice := slices.DeleteFunc(slices.Clone(hits), func(h Hit) bool { return !among(chosen, h) })
 	var picked []Hit
 	for _, hit := range slices.Concat(twice, chosen, hits) {

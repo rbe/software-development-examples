@@ -45,6 +45,8 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
+      # These machines have Docker too, and Podman would take its program for compose files
+      PODMAN_COMPOSE_PROVIDER: podman-compose
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +68,8 @@ jobs:
           curl -fsSLO https://files.pharo.org/get-files/140/pharo-vm-Linux-x86_64-stable.zip
           unzip -q pharoImage-x86_64.zip
           unzip -q pharo-vm-Linux-x86_64-stable.zip -d vm
+          mv *.image Pharo.image
+          mv *.changes Pharo.changes
           cd ~/proofs
           gh release download v4.11.0 -R dafny-lang/dafny -p 'dafny-*-x64-ubuntu-*.zip' -O dafny.zip
           gh release download v4.33.0 -R leanprover/lean4 -p 'lean-4.33.0-linux.zip' -O lean.zip
@@ -78,5 +82,7 @@ jobs:
       - name: Test these chapters
         shell: bash
         run: |
-          python test.py cloud delivery operations haskell smalltalk model-checking machine-proofs | tee log.txt
+          python test.py cloud delivery operations smalltalk model-checking machine-proofs | tee log.txt
+          # The machine has a second GHC, without QuickCheck. The one of Ubuntu lies in /usr/bin
+          PATH="/usr/bin:$PATH" "$(which python)" test.py haskell | tee -a log.txt
           ! grep -E '^-- .* skipped$|were not tried|was not tried|was not tested' log.txt

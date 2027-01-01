@@ -41,6 +41,10 @@ jobs:
 
   # Chapters that need more tools than the machines of GitHub bring. Here, a skipped chapter is a failure.
   tools:
+    strategy:
+      fail-fast: false
+      matrix:
+        chapters: [cloud, delivery, operations, haskell smalltalk model-checking machine-proofs]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
@@ -60,7 +64,10 @@ jobs:
       - run: rustup update stable --no-self-update
       - run: python -m pip install pytest mypy
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends podman-compose ghc libghc-quickcheck2-dev
+      # The machine has a second GHC, without QuickCheck. The one of Ubuntu lies in /usr/bin
+      - run: for tool in ghc ghci runghc ghc-pkg; do sudo ln -sf "/usr/bin/$tool" "/usr/local/bin/$tool"; done
       - name: Fetch Pharo, Dafny, Lean and the TLA+ tools
+        if: contains(matrix.chapters, 'haskell')
         run: |
           mkdir ~/pharo ~/proofs
           cd ~/pharo
@@ -82,7 +89,6 @@ jobs:
       - name: Test these chapters
         shell: bash
         run: |
-          python test.py cloud delivery operations smalltalk model-checking machine-proofs | tee log.txt
-          # The machine has a second GHC, without QuickCheck. The one of Ubuntu lies in /usr/bin
-          PATH="/usr/bin:$PATH" "$(which python)" test.py haskell | tee -a log.txt
+          ghc --version
+          python test.py ${{ matrix.chapters }} | tee log.txt
           ! grep -E '^-- .* skipped$|were not tried|was not tried|was not tested' log.txt

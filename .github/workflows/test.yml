@@ -38,3 +38,45 @@ jobs:
       - run: python test.py
         env:
           PYTHONUTF8: "1"
+
+  # Chapters that need more tools than the machines of GitHub bring. Here, a skipped chapter is a failure.
+  tools:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - run: rustup update stable --no-self-update
+      - run: python -m pip install pytest mypy
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends podman-compose ghc libghc-quickcheck2-dev
+      - name: Fetch Pharo, Dafny, Lean and the TLA+ tools
+        run: |
+          mkdir ~/pharo ~/proofs
+          cd ~/pharo
+          curl -fsSLO https://files.pharo.org/get-files/140/pharoImage-x86_64.zip
+          curl -fsSLO https://files.pharo.org/get-files/140/pharo-vm-Linux-x86_64-stable.zip
+          unzip -q pharoImage-x86_64.zip
+          unzip -q pharo-vm-Linux-x86_64-stable.zip -d vm
+          cd ~/proofs
+          gh release download v4.11.0 -R dafny-lang/dafny -p 'dafny-*-x64-ubuntu-*.zip' -O dafny.zip
+          gh release download v4.33.0 -R leanprover/lean4 -p 'lean-4.33.0-linux.zip' -O lean.zip
+          gh release download v1.8.0 -R tlaplus/tlaplus -p tla2tools.jar
+          unzip -q dafny.zip
+          unzip -q lean.zip
+          echo "DAFNY=$HOME/proofs/dafny/dafny" >> "$GITHUB_ENV"
+          echo "LEAN=$HOME/proofs/lean-4.33.0-linux/bin/lean" >> "$GITHUB_ENV"
+          echo "TLA2TOOLS=$HOME/proofs/tla2tools.jar" >> "$GITHUB_ENV"
+      - name: Test these chapters
+        shell: bash
+        run: |
+          python test.py cloud delivery operations haskell smalltalk model-checking machine-proofs | tee log.txt
+          ! grep -E '^-- .* skipped$|were not tried|was not tried|was not tested' log.txt

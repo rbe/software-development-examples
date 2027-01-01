@@ -2,7 +2,6 @@
 import json
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -17,6 +16,9 @@ from urllib.parse import quote
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 failures = []
 
 
@@ -30,7 +32,7 @@ def check(name, expected, found):
 
 def run(folder, *command, stdin=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", "no_proxy": "127.0.0.1,localhost", **more}
-    return subprocess.run(command, cwd=folder, input=stdin, capture_output=True, encoding="utf-8", timeout=300, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=stdin, capture_output=True, encoding="utf-8", timeout=300, env=env)
 
 
 def request(port, method, address, body=None, kind="application/json"):
@@ -43,15 +45,15 @@ def request(port, method, address, body=None, kind="application/json"):
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "50 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
 
 
 def start(folder, notes, port):
     env = {**os.environ, "AIMEE_NOTES": str(notes), "AIMEE_INTERVAL": "50ms", "AIMEE_PORT": str(port)}
-    service = subprocess.Popen([folder / "bin" / "aimeed"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=env)
+    service = systems.start(folder, "bin/aimeed", stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=env)
     lines = [service.stdout.readline().strip() for _ in range(3)]
     return service, lines
 
@@ -87,13 +89,15 @@ def the_service(folder):
     check("too large", 413, request(port, "POST", "/notes", json.dumps({"title": "a", "text": "a" * 70000}))[0])
 
     taken = run(folder, "bin/aimeed", AIMEE_NOTES=str(notes), AIMEE_PORT=str(port))
-    check("the port is taken", (1, True), (taken.returncode, "address already in use" in taken.stderr))
+    check("the port is taken", (1, True), (taken.returncode, systems.PORT_TAKEN in taken.stderr))
     silent = socket.create_connection(("127.0.0.1", port), timeout=20)
     check("a silent client is dropped", b"", silent.recv(100))
     clients(folder, f"http://127.0.0.1:{port}")
-    if shutil.which("openssl"):
+    if systems.WINDOWS:
+        print("left out: the certificates, because the chapter makes them with a script for the shell")
+    elif shutil.which("openssl"):
         tls(folder, port)
-    service.send_signal(signal.SIGTERM)
+    systems.stop(service)
     rest, problems = service.communicate(timeout=10)
     check("it stops cleanly", (True, "", 0), (rest.endswith("Stopped.\n"), problems, service.returncode))
 
@@ -115,7 +119,7 @@ def bad_days(folder):
         "silent": ("No complete answer within 3 seconds.", None, None),
     }
     for mood, texts in expected.items():
-        moody = subprocess.Popen([sys.executable, "trials/moody.py", mood], cwd=folder, stdout=subprocess.PIPE, encoding="utf-8")
+        moody = systems.start(folder, sys.executable, "trials/moody.py", mood, stdout=subprocess.PIPE, encoding="utf-8")
         moody.stdout.readline()
         ask = run(folder, sys.executable, "clients/ask.py", "beer", AIMEE_SERVICE="http://127.0.0.1:8081")
         check(f"{mood}: ask.py", texts[0], (ask.stdout + ask.stderr).strip())
@@ -137,7 +141,7 @@ def tls(folder, port):
     for options, wanted in (((), "Beer garden by the river: Sat outside"), (past, "certificate has expired")):
         made = run(folder, "sh", "trials/certificates.sh", *options)
         check("the certificates", 0, made.returncode)
-        front = subprocess.Popen([folder / "bin" / "front"], cwd=folder, stderr=subprocess.DEVNULL)
+        front = systems.start(folder, "bin/front", stderr=subprocess.DEVNULL)
         while subprocess.run([sys.executable, "-c", "import socket; socket.create_connection(('127.0.0.1', 8443), 1)"], capture_output=True).returncode:
             time.sleep(0.1)
         stranger = run(folder, sys.executable, "clients/ask.py", "beer", AIMEE_SERVICE="https://localhost:8443")
@@ -148,13 +152,10 @@ def tls(folder, port):
         front.wait()
 
 
-if sys.platform != "linux":
-    print("This test uses signals, OpenSSL 3 and messages as they are on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:

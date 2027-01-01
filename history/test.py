@@ -49,6 +49,9 @@ with tempfile.TemporaryDirectory() as temporary:
         (copy / "cards.txt").write_text(cards, encoding="utf-8")
     if shutil.which("bwbasic"):
         check("mean.bas", True, "AVERAGE 19.4" in run(copy, "bwbasic", "mean.bas").stdout)
+    for tool, program in (("gfortran", "mean.f"), ("cobc", "mean.cob"), ("bwbasic", "mean.bas")):
+        if not shutil.which(tool):
+            print(f"left out: {program}, because {tool} is missing")
     (copy / "cards.txt").write_text(pointed, encoding="utf-8")
     check("mean.py refuses the point", True, "invalid literal for int()" in run(copy, sys.executable, "mean.py").stderr)
 sys.exit(f"{len(failures)} failed" if failures else 0)

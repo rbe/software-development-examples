@@ -14,6 +14,9 @@ from urllib.parse import urlencode
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 JUNA = "correct horse battery staple"
 TILDA = "tilda sails when it rains"
 failures = []
@@ -29,14 +32,14 @@ def check(name, expected, found):
 
 def run(folder, *command, typed=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=900, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=900, env=env)
 
 
 class Program:
     """A program that runs until stop, from the line that says that it is ready."""
 
     def __init__(self, folder, ready, *command, **more):
-        self.process = subprocess.Popen(command, cwd=folder, env={**os.environ, **more},
+        self.process = systems.start(folder, *command, env={**os.environ, **more},
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
         self.start = ""
         while ready not in self.start:
@@ -46,7 +49,7 @@ class Program:
             self.start += line
 
     def stop(self):
-        self.process.terminate()
+        systems.stop(self.process)
         return self.process.communicate(timeout=15)[0]
 
 
@@ -74,10 +77,10 @@ def replace(path, old, new):
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
 
 
 def threats(folder):
@@ -100,7 +103,8 @@ def users(folder):
     check("a known password", (1, "this password is on a list that attackers try first\n"), (known.returncode, known.stderr))
     for name, password in (("juna", JUNA), ("tilda", TILDA)):
         check(f"user {name}", 0, run(folder, "bin/aimeed", "user", name, typed=password + "\n").returncode)
-    check("the database is private", 0o600, (folder / "aimee.db").stat().st_mode & 0o777)
+    if not systems.WINDOWS:  # there, the folder of the user protects it
+        check("the database is private", 0o600, (folder / "aimee.db").stat().st_mode & 0o777)
     guess = run(folder, "bin/aimeed", AIMEE_NOTES="collection", AIMEE_PORT="0")
     check("two users, and nobody says whose folder", (1, True), (guess.returncode, "AIMEE_OWNER must say" in guess.stderr))
 
@@ -144,7 +148,7 @@ def export(folder):
 	programs := api.New(aimee)
 ''')
     replace(route, '	"example.org/aimee/login"\n', '	"example.org/aimee/login"\n	"example.org/aimee/parts/export"\n')
-    check("make with /export", 0, run(folder, "make").returncode)
+    check("make with /export", 0, systems.make(run, folder).returncode)
     service = start(folder, AIMEE_OWNER="juna")
     try:
         check("/export gives everything away", True, "Not a word" in Browser(service, "tilda", TILDA).ask("GET", "/export?owner=1&q=party")[1])
@@ -157,7 +161,7 @@ def export(folder):
     text = door.read_text(encoding="utf-8")
     begin, end = text.index("		number, err :="), text.index("		hits, err :=")
     door.write_text((text[:begin] + text[end:]).replace("Export(aimee *core.Aimee)", "Export(aimee *core.Aimee, owner core.Owner)").replace('	"strconv"\n', ""), encoding="utf-8")
-    check("make with the repair", (0, ""), (run(folder, "make").returncode, run(folder, "go", "vet", "./parts/export").stderr))
+    check("make with the repair", (0, ""), (systems.make(run, folder).returncode, run(folder, "go", "vet", "./parts/export").stderr))
     service = start(folder, AIMEE_OWNER="juna")
     try:
         juna, tilda = Browser(service, "juna", JUNA), Browser(service, "tilda", TILDA)
@@ -167,15 +171,25 @@ def export(folder):
         service.stop()
 
 
+def environment(pid):
+    """What the system tells us about the environment of our own process."""
+    if systems.MACOS:
+        return subprocess.run(["ps", "-E", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, encoding="utf-8").stdout
+    return Path(f"/proc/{pid}/environ").read_text()
+
+
 def secrets(folder):
     (folder / "secrets").mkdir()
     key = "practice key, only for this book"
     (folder / "secrets" / "sync.key").write_text(key + "\n", encoding="utf-8")
     (folder / "device").mkdir()
+    if systems.WINDOWS:
+        print("left out: the environment of another process, which Windows shows only to special programs")
+        return
     for more, visible in (({"AIMEE_SYNC_KEY": key}, True), ({"AIMEE_SYNC_KEY_FILE": "secrets/sync.key"}, False)):
         service = Program(folder, "Waiting on", folder / "bin" / "aimee-sync", "serve", AIMEE_NOTES="device", AIMEE_DEVICE="one", AIMEE_SYNC_PORT="0", **more)
         try:
-            check(f"the key in the environment: {visible}", visible, key in Path(f"/proc/{service.process.pid}/environ").read_text())
+            check(f"the key in the environment: {visible}", visible, key in environment(service.process.pid))
         finally:
             service.stop()
 
@@ -187,7 +201,8 @@ def signature(folder):
     letter = folder / "letter.txt"
     letter.write_text("Version 7 is out.\n", encoding="utf-8")
     check("keys and signature", [0, 0, 0], [run(folder, sign, *words).returncode for words in (("new", "juna"), ("new", "tilda"), ("sign", letter, "juna"))])
-    check("the private key", 0o600, (folder / "juna.key").stat().st_mode & 0o777)
+    if not systems.WINDOWS:
+        check("the private key", 0o600, (folder / "juna.key").stat().st_mode & 0o777)
     check("the right signature", True, run(folder, sign, "check", letter, "juna").stdout.endswith("signed by juna, unchanged\n"))
     check("another key", 1, run(folder, sign, "check", letter, "tilda").returncode)
     content = bytearray(letter.read_bytes())
@@ -218,10 +233,7 @@ def backup(folder, python):
 
 
 def main():
-    if sys.platform != "linux":
-        print("The rights on files and /proc are checked in the way of Linux. Try the programs by hand.")
-        sys.exit(77)
-    missing = [tool for tool in ("go", "cargo", "make", "gcc", "sqlite3") if shutil.which(tool) is None]
+    missing = [tool for tool in (*systems.TOOLS, "sqlite3") if shutil.which(tool) is None]
     missing += [name for name in ("pytest", "venv") if find_spec(name) is None]
     if missing:
         print("Missing:", ", ".join(missing))
@@ -231,7 +243,8 @@ def main():
         shutil.copytree(HERE, folder, ignore=shutil.ignore_patterns("bin", "target", "__pycache__", "*.db*"))
         shutil.copytree(COLLECTION, folder / "collection")
         venv = Path(temporary) / "venv"
-        library = run(temporary, sys.executable, "-m", "venv", venv).returncode or run(temporary, venv / "bin" / "pip", "install", "cryptography").returncode
+        scripts = venv / ("Scripts" if systems.WINDOWS else "bin")
+        library = run(temporary, sys.executable, "-m", "venv", venv).returncode or run(temporary, scripts / "pip", "install", "cryptography").returncode
         if library:
             print("Missing: the library cryptography, from PyPI")
             sys.exit(77)
@@ -243,7 +256,7 @@ def main():
         secrets(folder)
         signature(folder)
         certificates(folder)
-        backup(folder, venv / "bin" / "python")
+        backup(folder, scripts / "python")
         export(folder)
     print(f"{len(failures)} failed" if failures else "All as expected.")
     sys.exit(1 if failures else 0)

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from http.client import HTTPConnection
 from importlib.util import find_spec
 from pathlib import Path
@@ -20,6 +21,9 @@ from urllib.parse import urlencode
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 PASSWORD = "correct horse battery staple"
 failures = []
 
@@ -34,7 +38,7 @@ def check(name, expected, found):
 
 def run(folder, *command, typed=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **LOCAL, **more}
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=900, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=900, env=env)
 
 
 LOCAL = {"no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"}
@@ -43,14 +47,17 @@ LOCAL = {"no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"}
 class Program:
     """A program that runs until stop, from the line that says that it is ready."""
 
+    number = 0
+
     def __init__(self, folder, ready, *command, **more):
-        self.log = tempfile.TemporaryFile("w+", encoding="utf-8")
-        self.process = subprocess.Popen(command, cwd=folder, env={**os.environ, **LOCAL, **more},
-                                        stdout=self.log, stderr=subprocess.STDOUT)
+        Program.number += 1
+        self.log = folder / f"program-{Program.number}.log"
+        with open(self.log, "w", encoding="utf-8") as log:
+            self.process = systems.start(folder, *command, env={**os.environ, **LOCAL, **more}, stdout=log, stderr=subprocess.STDOUT)
         self.address = "http://" + self.wait(ready).split("//")[-1].strip()
 
-    def wait(self, text, seconds=30):
-        """Return the line with this text as soon as there is one."""
+    def wait(self, text, seconds=150 if systems.MACOS else 30):
+        """Return the line with this text as soon as there is one. On macOS, Python's server first asks for the name of the computer, which can take long."""
         for _ in range(seconds * 10):
             for line in self.lines():
                 if text in line and line.endswith("\n"):
@@ -61,12 +68,10 @@ class Program:
         raise RuntimeError(f"no {text!r} in:\n" + "".join(self.lines()))
 
     def lines(self):
-        # A second handle, so that the place where the program writes stays the same.
-        with open(f"/proc/self/fd/{self.log.fileno()}", encoding="utf-8") as file:
-            return file.readlines()
+        return self.log.read_text(encoding="utf-8").splitlines(keepends=True)
 
     def stop(self):
-        self.process.terminate()
+        systems.stop(self.process)
         self.process.wait(timeout=15)
 
 
@@ -85,11 +90,11 @@ class Browser:
 
 
 def build(folder):
-    check("make", 0, run(folder, "make").returncode)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    tests = systems.make(run, folder, "test")
     last = tests.stdout.splitlines()[-1]
     check("make test", (0, True), (tests.returncode, re.match(r"\d+ passed, 3 xfailed", last) is not None))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
     check("without Rust", 0, run(folder, "go", "test", "./nearest", "./store/sqlite").returncode)
     named = set(re.findall(r"`(Test\w+)`", (folder / "docs/threats.md").read_text(encoding="utf-8")))
     written = set()
@@ -104,7 +109,7 @@ def ask(browser, question):
 
 
 def table(folder):
-    with sqlite3.connect(folder / "aimee.db") as database:
+    with closing(sqlite3.connect(folder / "aimee.db")) as database:
         return database.execute("SELECT asked, answered, unknown FROM questions").fetchall()
 
 
@@ -171,6 +176,36 @@ def planted(noor):
     noor.ask("POST", f"/note/{name}/delete")
 
 
+def llama_server(folder):
+    """A program with this name that starts the stand-in on the port it is told."""
+    if systems.WINDOWS:  # only a real program, no script, is found by its name alone
+        (folder / "llama-server.go").write_text("""package main
+
+import (
+	"os"
+	"os/exec"
+	"slices"
+)
+
+func main() {
+	port := os.Args[slices.Index(os.Args, "--port")+1]
+	server := exec.Command(os.Getenv("STANDIN_PYTHON"), "embed/standin.py", port)
+	server.Stdout, server.Stderr = os.Stdout, os.Stderr
+	server.Run()
+}
+""", encoding="utf-8")
+        check("a stand-in for llama-server", 0, run(folder, "go", "build", "-o", "models/llama-server.exe", "llama-server.go").returncode)
+        return
+    llama = folder / "models" / "llama-server"
+    llama.write_text(f"#!/bin/sh\nwhile [ \"$1\" != --port ]; do shift; done\nexec {sys.executable} embed/standin.py $2\n", encoding="utf-8")
+    llama.chmod(0o755)
+
+
+# A test can only press Ctrl and Break on Windows, so there Python has to take it for Ctrl and C.
+SERVERS = ["-c", "import runpy, signal, sys; signal.signal(signal.SIGBREAK, signal.default_int_handler); "
+           "sys.argv[0] = 'servers.py'; runpy.run_path('servers.py', run_name='__main__')"] if systems.WINDOWS else ["servers.py"]
+
+
 def servers(folder):
     """servers.py with a program that takes the place of llama-server, on free ports."""
     ports = []
@@ -178,16 +213,14 @@ def servers(folder):
         with socket.create_server(("127.0.0.1", 0)) as free:
             ports.append(str(free.getsockname()[1]))
     (folder / "models").mkdir(exist_ok=True)
-    llama = folder / "models" / "llama-server"
-    llama.write_text(f"#!/bin/sh\nwhile [ \"$1\" != --port ]; do shift; done\nexec {sys.executable} embed/standin.py $2\n", encoding="utf-8")
-    llama.chmod(0o755)
-    here = {"PATH": f"{folder / 'models'}:{os.environ['PATH']}", "AIMEE_MODEL": f"http://127.0.0.1:{ports[0]}",
-            "AIMEE_EMBED_PORT": ports[1], "AIMEE_CHAT": f"http://127.0.0.1:{ports[2]}/v1"}
-    program = Program(folder, "Ctrl and C", sys.executable, "servers.py", "MODEL.gguf", **here)
+    llama_server(folder)
+    here = {"PATH": f"{folder / 'models'}{os.pathsep}{os.environ['PATH']}", "AIMEE_MODEL": f"http://127.0.0.1:{ports[0]}",
+            "AIMEE_EMBED_PORT": ports[1], "AIMEE_CHAT": f"http://127.0.0.1:{ports[2]}/v1", "STANDIN_PYTHON": sys.executable}
+    program = Program(folder, "Ctrl and C", sys.executable, *SERVERS, "MODEL.gguf", **here)
     check("servers.py starts three", [f"Port {port} answers.\n" for port in ports], program.lines()[:3])
     again = run(folder, sys.executable, "servers.py", **here)
     check("not twice", (1, f"Port {ports[0]} is taken. Does an older server still run?\n"), (again.returncode, again.stderr))
-    program.process.send_signal(signal.SIGINT)
+    program.process.send_signal(signal.CTRL_BREAK_EVENT if systems.WINDOWS else signal.SIGINT)
     check("servers.py ends", 0, program.process.wait(timeout=15))
     alive = []
     for port in ports:
@@ -197,10 +230,7 @@ def servers(folder):
 
 
 def main():
-    if sys.platform != "linux":
-        print("The rights on files and /proc are checked in the way of Linux. Try the programs by hand.")
-        sys.exit(77)
-    missing = [tool for tool in ("go", "cargo", "make", "gcc") if shutil.which(tool) is None]
+    missing = [tool for tool in systems.TOOLS if shutil.which(tool) is None]
     missing += ["pytest"] if find_spec("pytest") is None else []
     missing += ["Python 3.12"] if sys.version_info < (3, 12) else []
     if missing:

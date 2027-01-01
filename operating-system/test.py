@@ -12,7 +12,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 TITLES = {"Python": [sys.executable, "title.py"], "Go": ["./title-go"], "Rust": ["./title-rs"]}
+EXE = ".exe" if systems.WINDOWS else ""
 failures = []
 
 
@@ -26,21 +30,22 @@ def check(name, expected, found):
 
 def run(folder, *command, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
 
 
 def build(folder):
-    check("make", 0, run(folder, "make").returncode)
-    check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    if not systems.WINDOWS:
+        check("a second make does nothing", True, systems.nothing_to_do(run(folder, "make").stdout))
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    run(folder, "go", "build", "-o", "title-go", "title.go")
-    run(folder, "rustc", "--edition", "2024", "-o", "title-rs", "title.rs")
+    run(folder, "go", "build", "-o", "title-go" + EXE, "title.go")
+    run(folder, "rustc", "--edition", "2024", "-o", "title-rs" + EXE, "title.rs")
 
 
 def start(folder, notes):
     env = {**os.environ, "AIMEE_NOTES": str(notes), "AIMEE_INTERVAL": "50ms"}
-    service = subprocess.Popen([folder / "bin" / "aimeed"], stdout=subprocess.PIPE, encoding="utf-8", env=env)
+    service = systems.start(folder, "bin/aimeed", stdout=subprocess.PIPE, encoding="utf-8", env=env)
     return service, service.stdout.readline()
 
 
@@ -63,13 +68,13 @@ def the_service(folder):
     check("a changed note", "changed: old.txt\n", service.stdout.readline())
     (notes / "old.txt").unlink()
     check("a deleted note", "deleted: old.txt\n", service.stdout.readline())
-    service.send_signal(signal.SIGTERM)
+    systems.stop(service)
     check("SIGTERM stops it cleanly", ("Stopped.\n", 0), (service.stdout.read(), service.wait(10)))
     service, _ = start(folder, notes)
     service.kill()
-    check("SIGKILL leaves no last word", ("", -signal.SIGKILL), (service.stdout.read(), service.wait(10)))
+    check("kill leaves no last word", ("", 1 if systems.WINDOWS else -signal.SIGKILL), (service.stdout.read(), service.wait(10)))
     missing = run(folder, "bin/aimeed", AIMEE_NOTES="nope")
-    check("a missing folder", (1, "open nope: no such file or directory\n"), (missing.returncode, missing.stderr))
+    check("a missing folder", (1, f"open nope: {systems.NO_FILE}\n"), (missing.returncode, missing.stderr))
     wrong = run(folder, "bin/aimeed", AIMEE_INTERVAL="2")
     check("a wrong interval", (1, "AIMEE_INTERVAL needs a time such as 2s or 1m\n"), (wrong.returncode, wrong.stderr))
 
@@ -102,13 +107,10 @@ def pipes(folder):
     check("a child cannot change its parent", "here\n", child.stdout)
 
 
-if sys.platform != "linux":
-    print("This test uses signals, rights and messages as they are on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:
@@ -121,7 +123,10 @@ with tempfile.TemporaryDirectory() as temporary:
         sys.exit(77)
     build(folder)
     the_service(folder)
-    rights(folder)
-    pipes(folder)
+    if systems.WINDOWS:
+        print("left out: rights and pipes, because for them the chapter goes to Linux, under WSL")
+    else:
+        rights(folder)
+        pipes(folder)
 print("Failed:", ", ".join(failures) if failures else "nothing")
 sys.exit(1 if failures else 0)

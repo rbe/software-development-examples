@@ -17,7 +17,8 @@ COPIES = Path("copies")
 def fetch(name: str) -> str:
     request = Request(f"{ADDRESS}/changes/{quote(name)}", headers={"Authorization": f"Bearer {KEY}"})
     with urlopen(request, timeout=3) as response:
-        return json.load(response).get("text", "(deleted)")
+        text = json.load(response).get("text", "(deleted)")
+    return text.replace("\r\n", "\n")  # a note that was written on Windows
 
 
 def show(name: str, longest: float) -> None:

@@ -39,7 +39,11 @@ const (
 
 func empty(t *testing.T) *Store {
 	t.Helper()
-	s := open(t, filepath.Join(t.TempDir(), "a b?ü#%.db"))
+	name := "a b?ü#%.db"
+	if runtime.GOOS == "windows" {
+		name = "a bü#%.db" // no file there may have a question mark in its name
+	}
+	s := open(t, filepath.Join(t.TempDir(), name))
 	if _, err := s.db.Exec("INSERT INTO users (name, password) VALUES ('noor', ''), ('ben', '')"); err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 failures = []
 
 
@@ -25,7 +28,7 @@ def check(name, expected, found):
 
 def run(folder, *command, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, capture_output=True, encoding="utf-8", timeout=300, env=env)
 
 
 def search(folder):
@@ -33,9 +36,10 @@ def search(folder):
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    if not systems.WINDOWS:
+        check("a second make does nothing", True, systems.nothing_to_do(run(folder, "make").stdout))
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
     run(folder, sys.executable, "big.py", "big", "300")
     with_rust = search(folder)
@@ -52,12 +56,12 @@ def first_version(folder):
     source = folder / "splitter" / "src" / "lib.rs"
     text = source.read_text(encoding="utf-8")
     source.write_text(text.replace("text.split(is_space)", "text.split_whitespace()"), encoding="utf-8")
-    run(folder, "make")
+    systems.make(run, folder)
     tests = run(folder, sys.executable, "-m", "pytest", "-q", "test_splitter.py").stdout
     check("split_whitespace is not enough", "1 failed, 11 passed", tests.splitlines()[-1].split(" in ")[0])
     source.write_text(text, encoding="utf-8")
     os.utime(source)
-    run(folder, "make")
+    systems.make(run, folder)
 
 
 def measurements(folder):
@@ -82,13 +86,10 @@ def unsafe(folder):
     check("memory given back twice", (True, ""), (result.returncode != 0, result.stdout))
 
 
-if sys.platform != "linux":
-    print("This test compares messages of the tools on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:

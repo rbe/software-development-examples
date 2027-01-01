@@ -15,6 +15,9 @@ from urllib.parse import quote, urlencode
 HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
+# What differs between the systems: beside this folder in the examples repository, in tools/examples in the book.
+sys.path.append(str(next(HERE / up for up in ("..", "../../../tools/examples") if (HERE / up / "systems.py").is_file())))
+import systems
 PASSWORD = "correct horse battery staple"
 failures = []
 
@@ -29,15 +32,16 @@ def check(name, expected, found):
 
 def run(folder, *command, typed=None, **more):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C.UTF-8", **more}
-    return subprocess.run(command, cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=600, env=env)
+    return subprocess.run(systems.command(folder, command), cwd=folder, input=typed, capture_output=True, encoding="utf-8", timeout=600, env=env)
 
 
 def aimee(folder):
-    check("make", 0, run(folder, "make").returncode)
-    check("a second make does nothing", "make: Nothing to be done for 'all'.\n", run(folder, "make").stdout)
-    tests = run(folder, "make", "test")
+    check("make", 0, systems.make(run, folder).returncode)
+    if not systems.WINDOWS:
+        check("a second make does nothing", True, systems.nothing_to_do(run(folder, "make").stdout))
+    tests = systems.make(run, folder, "test")
     check("make test", (0, "51 passed, 3 xfailed"), (tests.returncode, tests.stdout.splitlines()[-1].split(" in ")[0]))
-    check("make race", 0, run(folder, "make", "race").returncode)
+    check("make race", 0, systems.make(run, folder, "race").returncode)
     check("practice.go is in order", 0, run(folder, "go", "vet", "trials/practice.go").returncode)
     (folder / "imported").mkdir()
     result = run(folder, "bin/aimee-import", "imported", "samples/club.ics", "samples/beds.md")
@@ -60,7 +64,7 @@ class Service:
 
     def __init__(self, folder):
         env = {**os.environ, "AIMEE_NOTES": "collection", "AIMEE_PORT": "0"}
-        self.process = subprocess.Popen([folder / "bin" / "aimeed"], cwd=folder, env=env,
+        self.process = systems.start(folder, "bin/aimeed", env=env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
         self.start = ""
         while "Listening on " not in self.start:
@@ -87,7 +91,7 @@ class Service:
         return [hit["title"] for hit in json.loads(self.ask("GET", "/search?q=" + quote(words))[1])["hits"]]
 
     def stop(self):
-        self.process.terminate()
+        systems.stop(self.process)
         return self.process.communicate(timeout=15)[0]
 
 
@@ -125,7 +129,7 @@ def exercise(folder):
     path = folder / "search" / "search.go"
     end = "\t}\n\treturn sum\n"
     text = replaced(path, end, "\t}\n\tif hasOne(match.Title, words) {\n\t\tsum *= 2\n\t}\n\treturn sum\n")
-    check("a title counts double, and all tests pass", 0, run(folder, "make", "test").returncode)
+    check("a title counts double, and all tests pass", 0, systems.make(run, folder, "test").returncode)
     service = Service(folder)
     try:
         check("river afterwards", ["Beer garden by the river", "Bank"], service.titles("river"))
@@ -137,7 +141,7 @@ def exercise(folder):
     answer = (folder / "parts" / "from-ai" / "title-counts-double.md").read_text(encoding="utf-8").split("```go\n")[1].split("```")[0]
     ours = text[text.index("// score adds up"):text.index("// excerpt returns")]
     replaced(path, ours, answer + "\n")
-    check("the answer of the model, and all tests pass", 0, run(folder, "make", "test").returncode)
+    check("the answer of the model, and all tests pass", 0, systems.make(run, folder, "test").returncode)
     service = Service(folder)
     try:
         check("river with the answer of the model", ["Beer garden by the river", "Bank"], service.titles("river"))
@@ -147,7 +151,7 @@ def exercise(folder):
 
     path = folder / "cmd" / "aimeed" / "main.go"
     text = replaced(path, "\t\td.Index()\n", "")
-    check("without Index, it still compiles", 0, run(folder, "make").returncode)
+    check("without Index, it still compiles", 0, systems.make(run, folder).returncode)
     result = run(folder, "bin/aimeed", AIMEE_NOTES="collection", AIMEE_PORT="0", AIMEE_DB="other.db")
     check("without Index, it stops", (2, True), (result.returncode, bool(re.search(
         r"panic: store: document \S+ is read and not indexed", result.stderr))))
@@ -178,13 +182,10 @@ def parts(folder):
     (here / "states.rs").write_text(text, encoding="utf-8")
 
 
-if sys.platform != "linux":
-    print("This test uses make and the libraries as they are on Linux.")
-    sys.exit(77)
 if unicodedata.unidata_version != "16.0.0":
     print("This test needs a Python with the tables of Unicode 16, as the Rust library has them, such as Python 3.14.")
     sys.exit(77)
-if None in (*map(shutil.which, ("go", "cargo", "rustc", "make", "cc")), find_spec("pytest")):
+if None in (*map(shutil.which, systems.TOOLS), find_spec("pytest")):
     print("This test needs Go, Rust with Cargo, make, a C compiler and pytest.")
     sys.exit(77)
 with tempfile.TemporaryDirectory() as temporary:

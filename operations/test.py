@@ -269,7 +269,7 @@ def tidy(folder):
 
 def main():
     if sys.platform != "linux":
-        print("On macOS and Windows, containers run in a virtual machine. Try the programs by hand.")
+        print("These containers need Linux. On Windows, run this test in Ubuntu under WSL, where the chapter works too.")
         sys.exit(SKIPPED)
     missing = [tool for tool in ("go", "cargo", "make", "gcc", "git") if shutil.which(tool) is None]
     missing += ["pytest"] if find_spec("pytest") is None else []

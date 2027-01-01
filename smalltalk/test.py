@@ -11,8 +11,10 @@ HERE = Path(__file__).resolve().parent
 # The invented notes: beside this folder in the examples repository, three levels up in the book.
 COLLECTION = next(HERE / up / "collection" for up in ("..", "../../..") if (HERE / up / "collection").is_dir())
 PHARO = Path(os.environ.get("PHARO", Path.home() / "pharo"))
-if not (PHARO / "Pharo.image").is_file() or not (PHARO / "vm" / "pharo").is_file():
-    print(f"Pharo 14 is missing: no Pharo.image and vm/pharo in {PHARO}. Another folder: PHARO=FOLDER python3 test.py")
+# The virtual machine has another name on each system.
+VM = {"darwin": "vm/Pharo.app/Contents/MacOS/Pharo", "win32": "vm/PharoConsole.exe"}.get(sys.platform, "vm/pharo")
+if not (PHARO / "Pharo.image").is_file() or not (PHARO / VM).is_file():
+    print(f"Pharo 14 is missing: no Pharo.image and {VM} in {PHARO}. Another folder: PHARO=FOLDER python3 test.py")
     sys.exit(77)
 failures = []
 
@@ -39,7 +41,7 @@ def check(name, expected, found):
 
 
 def pharo(folder, *arguments):
-    result = subprocess.run([folder / "vm" / "pharo", "--headless", "Pharo.image", *arguments], cwd=folder,
+    result = subprocess.run([folder / VM, "--headless", "Pharo.image", *arguments], cwd=folder,
                             capture_output=True, encoding="utf-8", timeout=300)
     return (result.stdout + result.stderr).replace("\r", "\n")
 

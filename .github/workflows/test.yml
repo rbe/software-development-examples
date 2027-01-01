@@ -12,10 +12,18 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        part: [1/4, 2/4, 3/4, 4/4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # Before Python and Go, so that theirs come first in the path. Windows notes new places for programs only for windows opened later
+      - run: |
+          choco install -y --no-progress swi-prolog racket elixir sqlite
+          ([Environment]::GetEnvironmentVariable("Path", "Machine") + ";C:\Program Files\swipl\bin;C:\Program Files\Racket;C:\ProgramData\chocolatey\lib\Elixir\tools\bin") -split ";" | Out-File -Append $env:GITHUB_PATH
+        if: runner.os == 'Windows'
+      - run: brew install swi-prolog minimal-racket elixir
+        if: runner.os == 'macOS'
       - uses: actions/setup-python@v7
         with:
           # The Rust splitter and Python must know the same version of Unicode
@@ -26,7 +34,7 @@ jobs:
           cache: false
       # Rust is already installed on these machines
       - run: rustup update stable --no-self-update
-      - run: python -m pip install pytest mypy
+      - run: python -m pip install pytest mypy requests
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends swi-prolog-nox racket elixir bubblewrap
         if: runner.os == 'Linux'
       # Ubuntu lets no normal program build a fence of its own, which the chapter on agents needs
@@ -35,7 +43,11 @@ jobs:
       # Inside the fence, only the programs below /usr exist
       - run: sudo cp -r "$(go env GOROOT)" /usr/lib/go-fence && sudo ln -sf ../lib/go-fence/bin/go /usr/bin/go
         if: runner.os == 'Linux'
-      - run: python test.py
+      # Only these chapters may be skipped: the next job tests them, or, on macOS and Windows, they need containers of Linux
+      - run: |
+          python test.py ${{ matrix.part }} | tee log.txt
+          ! grep -E '^-- .* skipped$' log.txt | grep -vE '^-- (cloud|delivery|operations|haskell|smalltalk|machine-proofs|${{ runner.os != 'Linux' && 'containers' || 'cloud' }}) '
+        shell: bash
         env:
           PYTHONUTF8: "1"
 
@@ -95,3 +107,90 @@ jobs:
           ghc --version
           python test.py ${{ matrix.chapters }} | tee log.txt
           ! grep -E '^-- .* skipped$|were not tried|was not tried|was not tested' log.txt
+
+  # The same for macOS and Windows, without the containers of Linux
+  tools-elsewhere:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PHARO: ${{ github.workspace }}/../pharo
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # The Windows machine has GHC and cabal already
+      - run: brew install ghc cabal-install
+        if: runner.os == 'macOS'
+      - run: cabal update
+      - name: Fetch Pharo, Dafny, Lean and the TLA+ tools
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            image=arm64 vm=Darwin-arm64 dafny='dafny-*-arm64-macos-*.zip' lean=lean-4.33.0-darwin_aarch64 exe=
+          else
+            image=x86_64 vm=Windows-x86_64 dafny='dafny-*-x64-windows-*.zip' lean=lean-4.33.0-windows exe=.exe
+            unzip() { shift; 7z x -y -bso0 "$1" -o"${3:-.}"; }
+          fi
+          mkdir ../pharo ../proofs
+          cd ../pharo
+          curl -fsSLO https://files.pharo.org/get-files/140/pharoImage-$image.zip
+          curl -fsSLO https://files.pharo.org/get-files/140/pharo-vm-$vm-stable.zip
+          unzip -q pharoImage-$image.zip
+          unzip -q pharo-vm-$vm-stable.zip -d vm
+          mv *.image Pharo.image
+          mv *.changes Pharo.changes
+          cd ../proofs
+          gh release download v4.11.0 -R dafny-lang/dafny -p "$dafny" -O dafny.zip
+          gh release download v4.33.0 -R leanprover/lean4 -p "$lean.zip" -O lean.zip
+          gh release download v1.8.0 -R tlaplus/tlaplus -p tla2tools.jar
+          unzip -q dafny.zip
+          unzip -q lean.zip
+          here=$(python -c 'import os; print(os.getcwd())')
+          echo "DAFNY=$here/dafny/dafny$exe" >> "$GITHUB_ENV"
+          echo "LEAN=$here/$lean/bin/lean$exe" >> "$GITHUB_ENV"
+          echo "TLA2TOOLS=$here/tla2tools.jar" >> "$GITHUB_ENV"
+      - name: Test these chapters
+        run: |
+          python test.py haskell smalltalk model-checking machine-proofs | tee log.txt
+          ! grep -E '^-- .* skipped$|were not tried|was not tried' log.txt
+
+  # Some chapters send readers with Windows to Ubuntu under WSL, the Linux inside Windows. No chapter may be skipped here.
+  wsl:
+    strategy:
+      fail-fast: false
+      matrix:
+        chapters:
+          - memory numbers-and-text debugging source-to-machine operating-system concurrency secure-programs
+          - containers cloud
+          - delivery operations
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Ubuntu with the tools of these chapters
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = "Stop"
+          wsl --install -d Ubuntu-26.04 --no-launch
+          wsl -d Ubuntu-26.04 -u root -- apt-get update -qq
+          wsl -d Ubuntu-26.04 -u root -- apt-get install -y -qq golang-go rustc cargo python3 python3-pytest python3-cryptography gcc make git nodejs strace sqlite3 elixir podman podman-compose
+          wsl -d Ubuntu-26.04 -u root -- useradd -m -s /bin/bash reader
+          wsl -d Ubuntu-26.04 -u root -- cp -r . /home/reader/examples
+          wsl -d Ubuntu-26.04 -u root -- chown -R reader /home/reader/examples
+      - name: Test these chapters
+        run: |
+          wsl -d Ubuntu-26.04 -u reader --cd /home/reader/examples -- python3 test.py ${{ matrix.chapters }} | Tee-Object log.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Select-String -Path log.txt -Pattern '^-- .* skipped$') { exit 1 }
